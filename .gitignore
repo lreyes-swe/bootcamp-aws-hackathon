@@ -1,0 +1,9 @@
+# Carpetas ignoradas
+local/
+.aws-sam/
+__pycache__/
+.pytest_cache/
+
+# Archivos ignorados
+*.pyc
+samconfig.toml

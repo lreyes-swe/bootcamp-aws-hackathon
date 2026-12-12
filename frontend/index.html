@@ -1,0 +1,3565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARPA — Análisis de Resiliencia y Propagación de Afectaciones</title>
+  <style>
+    /* ==========================================================================
+       1. AWS OFFICIAL DESIGN TOKENS & BASE RESET
+       ========================================================================== */
+    :root {
+      --aws-squid: #232F3E;
+      --aws-squid-dark: #161E2D;
+      --aws-squid-hover: #2E3D50;
+      --aws-orange: #FF9900;
+      --aws-orange-dark: #EC7211;
+      --aws-bg: #F8F9FA;
+      --aws-card: #FFFFFF;
+      --aws-border: #D5DBDB;
+      --aws-text: #16191F;
+      --aws-text-muted: #545B64;
+
+      /* Official AWS Subnet Palette */
+      --subnet-pub-bg: rgba(235, 248, 240, 0.84);
+      --subnet-pub-border: #3F8624;
+      --subnet-priv-bg: rgba(237, 244, 252, 0.88);
+      --subnet-priv-border: #147EBA;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--aws-bg);
+      color: var(--aws-text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==========================================================================
+       2. TWO-ROW AWS HEADER (#232F3E) WITH COMPACT SVG ICON BUTTONS & TOOLTIPS
+       ========================================================================== */
+    .topbar {
+      background: var(--aws-squid);
+      color: #FFFFFF;
+      border-bottom: 3px solid var(--aws-orange);
+      padding: 7px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 50;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    }
+
+    .topbar-layout {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+      min-width: 0;
+    }
+    .topbar-rail {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .brand-inline-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand-inline-group h1 {
+      font-size: 14px;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: 0.1px;
+    }
+    .brand-inline-sub {
+      font-size: 11px;
+      color: #CBD5E1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #161E2D;
+      border: 1px solid #3B495C;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #F8FAFC;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #2ECC71;
+      box-shadow: 0 0 6px #2ECC71;
+      animation: blinkDot 1.6s infinite;
+    }
+    .live-dot.paused { background: #FF9900; box-shadow: none; animation: none; }
+    @keyframes blinkDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .version-pill {
+      background: var(--aws-orange);
+      color: #16191F;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 5px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .hdr-btn {
+      background: #161E2D;
+      border: 1px solid #3B495C;
+      color: #F8FAFC;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+      user-select: none;
+    }
+    .hdr-btn:hover { background: #2E3D50; border-color: #64748B; }
+    .hdr-btn:active { transform: translateY(1px); }
+
+    .hdr-btn-orange {
+      background: var(--aws-orange);
+      border: 1px solid var(--aws-orange-dark);
+      color: #16191F;
+      font-weight: 800;
+    }
+    .hdr-btn-orange:hover { background: #EC7211; color: #FFFFFF; }
+
+    /* Compact SVG Icon Toolbar with Instant Tooltips */
+    .icon-toolbar-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid #3B495C;
+      padding: 2px;
+      border-radius: 8px;
+    }
+    .hdr-icon-btn {
+      width: 28px;
+      height: 27px;
+      padding: 0;
+      background: transparent;
+      border: none;
+      color: #F8FAFC;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.14s ease;
+      position: relative;
+    }
+    .hdr-icon-btn:hover {
+      background: #2E3D50;
+      color: var(--aws-orange);
+    }
+    .hdr-icon-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      top: calc(100% + 7px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-3px);
+      background: #0F172A;
+      color: #FFFFFF;
+      border: 1px solid #475569;
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      z-index: 120;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+    .hdr-icon-btn:hover::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .hdr-select {
+      background: #161E2D;
+      border: 1px solid #3B495C;
+      color: #FFFFFF;
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      max-width: 290px;
+      cursor: pointer;
+      outline: none;
+    }
+    .hdr-select:focus { border-color: var(--aws-orange); }
+
+    .ws-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #161E2D;
+      border: 1px solid #3B495C;
+      border-radius: 7px;
+      padding: 2px 4px 2px 8px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .ws-pill span.lbl { color: #94A3B8; font-weight: 700; }
+    .ws-pill input {
+      background: transparent;
+      border: none;
+      color: var(--aws-orange);
+      font-weight: 800;
+      font-size: 11.5px;
+      width: 82px;
+      outline: none;
+      font-family: inherit;
+    }
+    .ws-pill button {
+      background: #232F3E;
+      border: 1px solid #475569;
+      color: #FFFFFF;
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ws-pill button:hover { border-color: var(--aws-orange); color: var(--aws-orange); }
+
+    .seg-toggle {
+      display: inline-flex;
+      background: #161E2D;
+      border: 1px solid #3B495C;
+      border-radius: 7px;
+      padding: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: #CBD5E1;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 800;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .seg-btn.active.antes { background: #334155; color: #FFFFFF; }
+    .seg-btn.active.despues { background: var(--aws-orange); color: #16191F; }
+
+    /* ==========================================================================
+       3. MAIN WORKSPACE LAYOUT (LEFT PALETTE + CENTER BLUEPRINT + RIGHT INSPECTOR)
+       ========================================================================== */
+    .workspace {
+      display: flex;
+      height: calc(100vh - 78px);
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .palette {
+      width: 242px;
+      min-width: 242px;
+      background: #FFFFFF;
+      border-right: 1px solid var(--aws-border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      transition: width 0.2s ease, min-width 0.2s ease, opacity 0.2s ease;
+      z-index: 35;
+    }
+    .palette.collapsed {
+      width: 0;
+      min-width: 0;
+      opacity: 0;
+      border-right: none;
+      overflow: hidden;
+    }
+
+    .palette-header {
+      padding: 8px 10px;
+      background: #F2F3F3;
+      border-bottom: 1px solid var(--aws-border);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--aws-squid);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    .palette-collapse-btn {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      border-radius: 6px;
+      border: 1px solid #E6B15A;
+      background: #FFFFFF;
+      color: var(--aws-orange);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+    }
+    .palette-collapse-btn:hover { background: #FFF7EB; border-color: var(--aws-orange); }
+
+    .btn-show-palette {
+      display: none;
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 45;
+      width: 22px;
+      height: 64px;
+      border: 1px solid var(--aws-border);
+      border-left: none;
+      border-radius: 0 8px 8px 0;
+      background: #FFFFFF;
+      color: var(--aws-squid);
+      box-shadow: 2px 2px 10px rgba(35, 47, 62, 0.16);
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .btn-show-palette:hover { color: var(--aws-orange); border-color: var(--aws-orange); }
+    .workspace.palette-hidden .btn-show-palette { display: flex; }
+
+    .palette-section {
+      padding: 8px 10px;
+      border-bottom: 1px solid #EAEDED;
+    }
+    .palette-section-title {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--aws-text-muted);
+      letter-spacing: 0.45px;
+      margin-bottom: 6px;
+    }
+
+    .palette-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid #EAEDED;
+      border-radius: 7px;
+      margin-bottom: 5px;
+      background: #FFFFFF;
+      cursor: grab;
+      transition: all 0.14s ease;
+      user-select: none;
+    }
+    .palette-item:hover {
+      border-color: var(--aws-orange);
+      background: #FFFBF5;
+      transform: translateX(2px);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.06);
+    }
+    .palette-item:active { cursor: grabbing; }
+    .palette-item-info { display: flex; flex-direction: column; min-width: 0; }
+    .palette-item-name { font-size: 12px; font-weight: 700; color: var(--aws-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .palette-item-sub { font-size: 10px; color: var(--aws-text-muted); }
+
+    /* Center Blueprint Viewport */
+    .canvas-viewport {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background-color: var(--aws-bg);
+      background-image:
+        radial-gradient(#CBD5E1 1px, transparent 1px),
+        linear-gradient(to right, rgba(203, 213, 225, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(203, 213, 225, 0.35) 1px, transparent 1px);
+      background-size: 20px 20px, 100px 100px, 100px 100px;
+      cursor: grab;
+    }
+    .canvas-viewport.panning { cursor: grabbing; }
+
+    .canvas-top-overlay {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .scenario-strip {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #D5DBDB;
+      border-left: 4px solid var(--aws-orange);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      color: #16191F;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      max-width: 740px;
+    }
+
+    .canvas-right-tools {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .layer-toggle-pill {
+      background: #FFFFFF;
+      border: 1px solid #D5DBDB;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #232F3E;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    .zoom-pill {
+      display: inline-flex;
+      align-items: center;
+      background: #FFFFFF;
+      border: 1px solid #D5DBDB;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+    .zoom-pill button {
+      border: none;
+      background: #FFFFFF;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #232F3E;
+      border-right: 1px solid #EAEDED;
+    }
+    .zoom-pill button:last-child { border-right: none; }
+    .zoom-pill button:hover { background: #F2F3F3; }
+    .zoom-readout {
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #545B64;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       4. BOTTOM-FLOATING 5-CARD TELEMETRY HUD
+       ========================================================================== */
+    .floating-hud-bottom {
+      position: absolute;
+      bottom: 14px;
+      left: 12px;
+      right: 12px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr 1fr 1fr;
+      gap: 9px;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid #D5DBDB;
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.11);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #545B64;
+      text-transform: uppercase;
+    }
+    .kpi-top span.unit {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+    }
+
+    .kpi-main-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 18px;
+      font-weight: 900;
+      margin-top: 4px;
+      color: #16191F;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-main-val.ok { color: #1D8102; }
+    .kpi-main-val.warn { color: #D97706; }
+    .kpi-main-val.crit { color: #D13212; }
+
+    input[type="range"].aws-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #232F3E;
+      outline: none;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+    input[type="range"].aws-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--aws-orange);
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].aws-slider.magenta::-webkit-slider-thumb {
+      background: #E7157B;
+    }
+
+    /* ==========================================================================
+       5. FOUR-LAYER ARCHITECTURE STAGE (#canvasWorld)
+          - #boundariesLayer:    z-index: 2  (BELOW nodes & edges - never dims cards)
+          - #edgesSvg:           z-index: 5  (Curved edges + labels)
+          - #nodesLayer:         z-index: 10 (Crisp vibrant AWS service cards on top)
+          - #particleCanvas:     z-index: 14 (60 FPS glowing traffic particles)
+          - #resizeHandlesLayer: z-index: 25 (Dedicated corner resize grips on top)
+       ========================================================================== */
+    #canvasWorld {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2400px;
+      height: 1400px;
+      transform-origin: 0 0;
+    }
+
+    #boundariesLayer {
+      position: absolute;
+      top: 0; left: 0;
+      width: 2400px; height: 1400px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #edgesSvg {
+      position: absolute;
+      top: 0; left: 0;
+      width: 2400px; height: 1400px;
+      z-index: 5;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    #nodesLayer {
+      position: absolute;
+      top: 0; left: 0;
+      width: 2400px; height: 1400px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    #particleCanvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 2400px; height: 1400px;
+      z-index: 14;
+      pointer-events: none;
+    }
+
+    #resizeHandlesLayer {
+      position: absolute;
+      top: 0; left: 0;
+      width: 2400px; height: 1400px;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    /* AWS Architectural Containers */
+    .aws-zone {
+      position: absolute;
+      border-radius: 11px;
+      pointer-events: none;
+      transition: box-shadow 0.12s ease, outline 0.12s ease;
+    }
+    .aws-zone.drop-target {
+      outline: 3px dashed #FF9900;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px rgba(255, 153, 0, 0.18);
+    }
+
+    .aws-zone-label {
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-top-left-radius: 10px;
+      border-bottom-right-radius: 8px;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .zone-global { border: 1.5px dashed #8C4FFF; background: rgba(140, 79, 255, 0.035); }
+    .zone-global .aws-zone-label { background: #8C4FFF; color: #FFFFFF; }
+
+    .zone-region { border: 2px dashed #147EBA; background: rgba(255, 255, 255, 0.58); }
+    .zone-region .aws-zone-label { background: #147EBA; color: #FFFFFF; }
+
+    .zone-managed { border: 1.5px dotted #E7157B; background: rgba(231, 21, 123, 0.035); }
+    .zone-managed .aws-zone-label { background: #E7157B; color: #FFFFFF; }
+
+    .zone-vpc { border: 2px solid #3F8624; background: rgba(255, 255, 255, 0.74); }
+    .zone-vpc .aws-zone-label { background: #3F8624; color: #FFFFFF; }
+
+    .zone-az-a, .zone-az-b { border: 1.5px dashed #545B64; background: rgba(248, 249, 250, 0.65); }
+    .zone-az-a .aws-zone-label, .zone-az-b .aws-zone-label { background: #232F3E; color: #FFFFFF; }
+
+    .zone-pub-a, .zone-pub-b { border: 1.5px solid var(--subnet-pub-border); background: var(--subnet-pub-bg); }
+    .zone-pub-a .aws-zone-label, .zone-pub-b .aws-zone-label { background: var(--subnet-pub-border); color: #FFFFFF; }
+
+    .zone-priv-a, .zone-priv-b { border: 1.5px solid var(--subnet-priv-border); background: var(--subnet-priv-bg); }
+    .zone-priv-a .aws-zone-label, .zone-priv-b .aws-zone-label { background: var(--subnet-priv-border); color: #FFFFFF; }
+
+    .zone-onprem { border: 2px dashed #545B64; background: rgba(84, 91, 100, 0.06); }
+    .zone-onprem .aws-zone-label { background: #545B64; color: #FFFFFF; }
+
+    .zone-dr-region { border: 2px dashed #147EBA; background: rgba(20, 126, 186, 0.055); }
+    .zone-dr-region .aws-zone-label { background: #147EBA; color: #FFFFFF; }
+
+    /* Dedicated Top-Layer Corner Resize Grips (#resizeHandlesLayer) */
+    .container-resize-handle {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      margin-left: -18px;
+      margin-top: -18px;
+      background: #FFFFFF;
+      border: 2px solid #232F3E;
+      border-radius: 6px;
+      cursor: nwse-resize;
+      pointer-events: auto !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+      transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+      touch-action: none;
+    }
+    .container-resize-handle:hover,
+    .container-resize-handle.resizing {
+      background: var(--aws-orange);
+      border-color: #16191F;
+      transform: scale(1.15);
+    }
+
+    /* Edge Pulse Animations for Cascade Backpressure */
+    @keyframes dashFlowWarn { to { stroke-dashoffset: -24; } }
+    @keyframes dashFlowCrit { to { stroke-dashoffset: -32; } }
+    .edge-path-warn {
+      stroke-dasharray: 8 4;
+      animation: dashFlowWarn 0.9s linear infinite;
+    }
+    .edge-path-crit {
+      stroke-dasharray: 10 6;
+      animation: dashFlowCrit 0.6s linear infinite;
+    }
+
+    /* Crisp Vibrant AWS Service Cards (#nodesLayer z-index: 10) */
+    .aws-node {
+      position: absolute;
+      width: 174px;
+      background: #FFFFFF;
+      border: 2px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 8px 10px;
+      box-shadow: 0 3px 9px rgba(15, 23, 42, 0.10);
+      cursor: grab;
+      pointer-events: auto;
+      user-select: none;
+      touch-action: none;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .aws-node:hover { box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16); }
+    .aws-node.dragging {
+      cursor: grabbing;
+      z-index: 40;
+      box-shadow: 0 12px 26px rgba(15, 23, 42, 0.25);
+    }
+    .aws-node.selected {
+      border-color: var(--aws-orange);
+      box-shadow: 0 0 0 3px rgba(255, 153, 0, 0.35), 0 6px 14px rgba(15, 23, 42, 0.15);
+    }
+    .aws-node.state-ok { border-color: #2ECC71; }
+    .aws-node.state-warn { border-color: #FF9900; background: #FFFDF7; box-shadow: 0 0 0 2px rgba(255, 153, 0, 0.22); }
+    .aws-node.state-crit { border-color: #D13212; background: #FFF6F5; animation: pulseCrit 1.3s infinite; }
+    .aws-node.state-alarm { border-color: #E7157B; background: #FFF7FB; animation: pulseAlarm 1.3s infinite; }
+
+    @keyframes pulseCrit { 0%, 100% { box-shadow: 0 0 0 0 rgba(209, 50, 18, 0.38); } 50% { box-shadow: 0 0 0 6px rgba(209, 50, 18, 0.08); } }
+    @keyframes pulseAlarm { 0%, 100% { box-shadow: 0 0 0 0 rgba(231, 21, 123, 0.38); } 50% { box-shadow: 0 0 0 6px rgba(231, 21, 123, 0.08); } }
+
+    .node-head { display: flex; align-items: center; gap: 8px; }
+    .node-titles { min-width: 0; flex: 1; }
+    .node-title { font-size: 12px; font-weight: 800; color: var(--aws-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-sub { font-size: 9.5px; color: var(--aws-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-footer {
+      margin-top: 6px;
+      padding-top: 4px;
+      border-top: 1px solid #EAEDED;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .badge-pill { padding: 1.5px 6px; border-radius: 999px; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+    .badge-ok { background: #EBF8F0; color: #1D8102; }
+    .badge-warn { background: #FEF3C7; color: #B45309; }
+    .badge-crit { background: #FEE2E2; color: #B91C1C; }
+    .badge-alarm { background: #FCE7F3; color: #BE185D; }
+
+    /* ==========================================================================
+       6. RIGHT INSPECTOR PANEL (CARD STACK)
+       ========================================================================== */
+    .inspector {
+      width: 344px;
+      min-width: 344px;
+      background: #F2F3F3;
+      border-left: 1px solid var(--aws-border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+      overflow-y: auto;
+      z-index: 35;
+    }
+
+    .insp-card {
+      background: #FFFFFF;
+      border: 1px solid #D5DBDB;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .insp-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .insp-card-title {
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: #16191F;
+    }
+
+    .insp-node-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .insp-node-fields { flex: 1; min-width: 0; }
+    .insp-node-fields input {
+      width: 100%;
+      font-weight: 800;
+      font-size: 13px;
+      color: #16191F;
+      border: 1px solid #D5DBDB;
+      border-radius: 7px;
+      padding: 5px 8px;
+      outline: none;
+    }
+    .insp-node-fields input:focus { border-color: var(--aws-orange); }
+    .insp-family-sub { font-size: 11px; color: #545B64; margin-top: 3px; }
+
+    .zone-detected-box {
+      margin-top: 10px;
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #1E293B;
+    }
+    .zone-detected-box.wa-warn {
+      background: #FEF2F2;
+      border-color: #D13212;
+      color: #991B1B;
+    }
+    .zone-detected-box strong.hdr { display: block; font-weight: 800; margin-bottom: 2px; color: #0F172A; }
+    .zone-detected-box code.path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      font-size: 10.5px;
+      color: #0F172A;
+    }
+
+    .slider-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #16191F;
+    }
+    .slider-label-row span.mono-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+    }
+
+    .chaos-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 2px;
+      border-bottom: 1px solid #F1F5F9;
+      font-size: 12px;
+      color: #16191F;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chaos-row:last-of-type { border-bottom: none; }
+    .chaos-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #D13212;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .mini-btn {
+      border: 1px solid #D5DBDB;
+      background: #FFFFFF;
+      color: #232F3E;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: #F2F3F3; }
+    .mini-btn.active { background: var(--aws-orange); border-color: var(--aws-orange-dark); color: #16191F; }
+    .mini-btn.danger { color: #D13212; border-color: #FECACA; background: #FEF2F2; }
+
+    .bedrock-panel { font-size: 11.5px; line-height: 1.45; color: #1E293B; }
+    .source-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .source-bedrock { background: #EBF8F0; color: #1D8102; border: 1px solid #3F8624; }
+    .source-stub { background: #E6F2F8; color: #147EBA; border: 1px solid #147EBA; }
+    .source-fallback { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; }
+
+    .rec-card {
+      background: #F8F9FA;
+      border: 1px solid #D5DBDB;
+      border-left: 3px solid var(--aws-orange);
+      border-radius: 7px;
+      padding: 7px 9px;
+      margin-top: 7px;
+    }
+    .rec-card.alta, .rec-card.high, .rec-card.critical { border-left-color: #D13212; }
+    .rec-card-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--aws-squid);
+      margin-bottom: 3px;
+    }
+
+    /* ==========================================================================
+       7. MODALS & TOASTS
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(22, 30, 45, 0.58);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #FFFFFF;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 540px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+      overflow: hidden;
+    }
+    .modal-header {
+      background: var(--aws-squid);
+      color: #FFFFFF;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid var(--aws-orange);
+    }
+    .modal-header h3 { font-size: 14px; font-weight: 800; }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .topo-list-item {
+      border: 1px solid var(--aws-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #F8F9FA;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 86px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--aws-squid);
+      color: #FFFFFF;
+      border-left: 4px solid var(--aws-orange);
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+      z-index: 160;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    @media (max-width: 1120px) {
+      .floating-hud-bottom { grid-template-columns: repeat(3, 1fr); }
+      .inspector { width: 300px; min-width: 300px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       TWO-ROW TOP HEADER BAR (#232F3E)
+       ======================================================================== -->
+  <header class="topbar">
+    <div class="topbar-layout">
+    <div class="topbar-rows">
+    <div class="topbar-row">
+      <div class="topbar-left">
+        <div class="brand-inline-group">
+          <h1>ARPA — Análisis de Resiliencia y Propagación de Afectaciones</h1>
+          <span class="brand-inline-sub">· Gemelo digital de arquitectura</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-row">
+      <div class="topbar-left">
+        <select id="scenarioSelect" class="hdr-select" title="Seleccionar escenario comparativo">
+          <option value="sc1">1. Síncrono vs. SQS + DLQ (Serverless)</option>
+          <option value="sc2">2. Single-AZ vs. Multi-AZ (ALB + RDS)</option>
+          <option value="sc3">3. Lambda sin reserva vs. Throttling 429</option>
+          <option value="sc4">4. Híbrido Direct Connect + Oracle</option>
+          <option value="sc5">5. Operación a ciegas vs. CloudWatch → SNS</option>
+          <option value="sc6">6. Borde expuesto vs. Route 53 + WAF + IAM</option>
+          <option value="sc7">7. Tormenta de Reintentos vs. Circuit Breaker + ElastiCache</option>
+          <option value="sc8">8. Fallo Regional vs. Multi-Región Route 53 Failover</option>
+        </select>
+
+        <div class="seg-toggle" role="group" aria-label="Modo Antes o Después">
+          <button id="btnAntes" class="seg-btn active antes">Antes</button>
+          <button id="btnDespues" class="seg-btn despues">Después</button>
+        </div>
+
+        <div class="ws-pill" title="Workspace persistente (?ws=)">
+          <span class="lbl">WS:</span>
+          <input id="wsInput" type="text" value="jurado-aws" />
+          <button id="btnShareWs">Compartir</button>
+        </div>
+
+        <button id="btnConnectMode" class="hdr-btn" title="Conectar dos servicios con una flecha">
+          <span style="color:#FF9900;">→</span> Conectar
+        </button>
+
+        <div class="icon-toolbar-group">
+          <button id="btnClearCanvas" class="hdr-icon-btn" data-tooltip="Nuevo / Limpiar lienzo" aria-label="Nuevo / Limpiar lienzo">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="12" y1="11" x2="12" y2="17"/>
+              <line x1="9" y1="14" x2="15" y2="14"/>
+            </svg>
+          </button>
+
+          <button id="btnSave" class="hdr-icon-btn" data-tooltip="Guardar diagrama" aria-label="Guardar diagrama">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/>
+              <polyline points="7 3 7 8 15 8"/>
+            </svg>
+          </button>
+
+          <button id="btnLoad" class="hdr-icon-btn" data-tooltip="Cargar diagrama" aria-label="Cargar diagrama">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+          </button>
+
+          <button id="btnGallery" class="hdr-icon-btn" data-tooltip="Galería comunitaria" aria-label="Galería comunitaria">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </button>
+
+          <button id="btnPause" class="hdr-icon-btn" data-tooltip="Pausar / Reanudar" aria-label="Pausar / Reanudar">
+            <svg id="iconPauseSvg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="4" width="4" height="16"/>
+              <rect x="14" y="4" width="4" height="16"/>
+            </svg>
+          </button>
+
+          <button id="btnReset" class="hdr-icon-btn" data-tooltip="Reiniciar escenario" aria-label="Reiniciar escenario">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+          </button>
+        </div>
+
+        <button id="btnBedrock" class="hdr-btn hdr-btn-orange">
+          Diagnóstico Bedrock
+        </button>
+      </div>
+    </div>
+    </div>
+    <div class="topbar-rail">
+      <button id="btnApiConfig" class="hdr-btn" title="Configurar URL de API Gateway o Localhost">
+        ⚙ API: <span id="apiShortLabel" style="color:#FF9900;font-family:monospace;">127.0.0.1:3000</span>
+      </button>
+      <span class="live-pill"><span id="liveDot" class="live-dot"></span> <span id="liveText">60 FPS Telemetry</span></span>
+    </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN WORKSPACE
+       ======================================================================== -->
+  <div class="workspace">
+    <!-- Left Collapsible AWS Service Palette (4 Official Families) -->
+    <aside id="leftPalette" class="palette">
+      <div class="palette-header">
+        <button id="btnHidePalette" class="palette-collapse-btn" type="button" title="Ocultar servicios" aria-label="Ocultar servicios">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="2"/>
+            <line x1="6" y1="2.5" x2="6" y2="13.5"/>
+          </svg>
+        </button>
+        <span>Servicios AWS Oficiales</span>
+      </div>
+      <div id="paletteContent"></div>
+    </aside>
+
+    <button id="btnShowPalette" class="btn-show-palette" type="button" title="Mostrar servicios" aria-label="Mostrar servicios">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 3 11 8 6 13"/>
+      </svg>
+    </button>
+
+    <!-- Center Blueprint Viewport -->
+    <main id="canvasViewport" class="canvas-viewport">
+      <!-- Top Overlay: Scenario Strip & Zoom/Layer Controls -->
+      <div class="canvas-top-overlay">
+        <div class="scenario-strip">
+          <strong id="bannerTitle">1. Síncrono vs. SQS + DLQ</strong>:
+          <span id="bannerDesc" style="color:#545B64;">Cargando escenario...</span>
+        </div>
+
+        <div class="canvas-right-tools">
+          <label class="layer-toggle-pill">
+            <input id="chkBoundaries" type="checkbox" checked style="accent-color:#FF9900;" />
+            <span>Contenedores</span>
+          </label>
+          <div class="zoom-pill">
+            <button id="btnZoomOut" title="Alejar (-)">−</button>
+            <span id="zoomReadout" class="zoom-readout">68%</span>
+            <button id="btnZoomIn" title="Acercar (+)">+</button>
+            <button id="btnAutoFitContainers" title="Ajustar contenedores alrededor de los nodos actuales">Ajustar</button>
+            <button id="btnZoomFit" title="Centrar vista en pantalla">Centrar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Floating 5-Card Telemetry HUD -->
+      <div class="floating-hud-bottom">
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span>Tráfico Entrada</span>
+            <span id="hudRpsLabel" class="unit" style="color:#EC7211;">460 RPS</span>
+          </div>
+          <input id="rpsSlider" class="aws-slider" type="range" min="100" max="2500" step="10" value="460" />
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span>Global SLA %</span>
+            <span class="unit">OBJ 99.9%</span>
+          </div>
+          <div id="hudSlaVal" class="kpi-main-val ok">100.0%</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span>Throughput Efectivo</span>
+            <span class="unit">OK/S</span>
+          </div>
+          <div id="hudThroughputVal" class="kpi-main-val">460 rps</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span>Latencia P99</span>
+            <span class="unit">E2E</span>
+          </div>
+          <div id="hudP99Val" class="kpi-main-val ok">24 ms</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span>Mensajes Perdidos</span>
+            <span class="unit">DROP/429</span>
+          </div>
+          <div id="hudLostVal" class="kpi-main-val ok">0/s</div>
+        </div>
+      </div>
+
+      <!-- Four-Layer Stage (#canvasWorld) -->
+      <div id="canvasWorld">
+        <div id="boundariesLayer"></div>
+        <svg id="edgesSvg" viewBox="0 0 2400 1400"></svg>
+        <div id="nodesLayer"></div>
+        <canvas id="particleCanvas" width="2400" height="1400"></canvas>
+        <div id="resizeHandlesLayer"></div>
+      </div>
+    </main>
+
+    <!-- Right Inspector Panel (Card Style) -->
+    <aside class="inspector">
+      <div id="inspCardIdentity" class="insp-card"></div>
+      <div id="inspCardCapacity" class="insp-card"></div>
+      <div id="inspCardChaos" class="insp-card"></div>
+
+      <div class="insp-card">
+        <div class="insp-card-header">
+          <span class="insp-card-title">Diagnóstico Amazon Bedrock</span>
+          <span style="font-size:10px;font-weight:700;color:#545B64;">Well-Architected</span>
+        </div>
+        <div id="bedrockOutput" class="bedrock-panel">
+          Pulsa <strong>Diagnóstico Bedrock</strong> arriba para auditar esta topología con <code>us.amazon.nova-lite-v1:0</code> bajo los 6 pilares de AWS Well-Architected.
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modal for API Config, Save, Load & Community Gallery -->
+  <div id="mainModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTitle">Configuración</h3>
+        <button id="btnCloseModal" class="hdr-btn" style="padding:3px 9px;">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- ========================================================================
+       APPLICATION ENGINE
+       ======================================================================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      const NODE_W = 174;
+      const NODE_H = 72;
+
+      /* ----------------------------------------------------------------------
+         A. OFFICIAL AWS SERVICE CATALOG (4 OFFICIAL FAMILIES)
+         ---------------------------------------------------------------------- */
+      const SERVICE_CATALOG = [
+        // 1. Borde, Red & Seguridad
+        { type: "route53",    name: "Route 53",       sub: "DNS Global",       group: "Borde, Red & Seguridad", family: "Networking & Content Delivery", color: "#8C4FFF", defX: 38,   defY: 135, defCap: 2500 },
+        { type: "cloudfront", name: "CloudFront",     sub: "CDN Edge",         group: "Borde, Red & Seguridad", family: "Networking & Content Delivery", color: "#8C4FFF", defX: 38,   defY: 265, defCap: 2500 },
+        { type: "waf",        name: "AWS WAF",        sub: "Edge Firewall",    group: "Borde, Red & Seguridad", family: "Security, Identity & Compliance", color: "#DD344C", defX: 38, defY: 395, defCap: 2500 },
+        { type: "alb",        name: "ALB",            sub: "Load Balancer",    group: "Borde, Red & Seguridad", family: "Networking & Content Delivery", color: "#8C4FFF", defX: 540,  defY: 500, defCap: 1600 },
+        { type: "apigw",      name: "API Gateway",    sub: "HTTP / REST API",  group: "Borde, Red & Seguridad", family: "Application Integration",       color: "#8C4FFF", defX: 320,  defY: 165, defCap: 1500 },
+        { type: "iam",        name: "IAM Policy",     sub: "Least Privilege",  group: "Borde, Red & Seguridad", family: "Security, Identity & Compliance", color: "#DD344C", defX: 38, defY: 525, defCap: 2500 },
+        { type: "dx",         name: "Direct Connect", sub: "Dedicated Link",   group: "Borde, Red & Seguridad", family: "Networking & Hybrid",           color: "#8C4FFF", defX: 1410, defY: 685, defCap: 800 },
+
+        // 2. Cómputo & Contenedores
+        { type: "lambda",     name: "AWS Lambda",     sub: "Serverless Compute", group: "Cómputo & Contenedores", family: "Compute", color: "#ED7100", defX: 620, defY: 165, defCap: 800 },
+        { type: "ecs",        name: "ECS Fargate",    sub: "Containers",         group: "Cómputo & Contenedores", family: "Compute", color: "#ED7100", defX: 540, defY: 680, defCap: 900 },
+        { type: "ec2",        name: "Amazon EC2",     sub: "Compute Instance",   group: "Cómputo & Contenedores", family: "Compute", color: "#ED7100", defX: 540, defY: 680, defCap: 600 },
+
+        // 3. Integración & Mensajería
+        { type: "sqs",        name: "Amazon SQS + DLQ", sub: "Cola + DLQ",     group: "Integración & Mensajería", family: "Application Integration", color: "#E7157B", defX: 620,  defY: 165, defCap: 2000 },
+        { type: "sns",        name: "Amazon SNS",       sub: "Pub/Sub Alerts", group: "Integración & Mensajería", family: "Application Integration", color: "#E7157B", defX: 1260, defY: 265, defCap: 2000 },
+        { type: "eventbridge",name: "EventBridge",      sub: "Event Bus",      group: "Integración & Mensajería", family: "Application Integration", color: "#E7157B", defX: 930,  defY: 165, defCap: 2000 },
+        { type: "cloudwatch", name: "CloudWatch Alarms",sub: "Metrics & Alarms",group:"Integración & Mensajería", family: "Management & Governance", color: "#E7157B", defX: 930,  defY: 265, defCap: 2000 },
+
+        // 4. Bases de Datos & Caché
+        { type: "rds",        name: "Amazon RDS",        sub: "Multi-AZ SQL",    group: "Bases de Datos & Caché", family: "Database",              color: "#3B48CC", defX: 540,  defY: 845, defCap: 650 },
+        { type: "dynamodb",   name: "DynamoDB",          sub: "NoSQL / Global",  group: "Bases de Datos & Caché", family: "Database",              color: "#3B48CC", defX: 1260, defY: 130, defCap: 1800 },
+        { type: "elasticache",name: "ElastiCache Redis", sub: "In-Memory Cache", group: "Bases de Datos & Caché", family: "Database",              color: "#3B48CC", defX: 1120, defY: 680, defCap: 2000 },
+        { type: "s3",         name: "Amazon S3",         sub: "Object Storage",  group: "Bases de Datos & Caché", family: "Storage",               color: "#3F8624", defX: 1260, defY: 130, defCap: 2500 },
+        { type: "oracle",     name: "Oracle DB On-Prem", sub: "Legacy Core DB",  group: "Bases de Datos & Caché", family: "Corporate Data Center", color: "#3B48CC", defX: 1690, defY: 685, defCap: 500 }
+      ];
+
+      function getServiceMeta(type) {
+        return SERVICE_CATALOG.find(s => s.type === type) || {
+          type, name: type.toUpperCase(), sub: "AWS Service", group: "Cómputo & Contenedores", family: "AWS Cloud", color: "#232F3E", defX: 400, defY: 140, defCap: 1000
+        };
+      }
+
+      function renderAwsIconSvg(type, size = 32) {
+        const meta = getServiceMeta(type);
+        const bg = meta.color;
+        const glyphs = {
+          route53: `<circle cx="16" cy="16" r="9" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M7 16h18M16 7a13 13 0 0 1 0 18M16 7a13 13 0 0 0 0 18" fill="none" stroke="#fff" stroke-width="1.4"/>`,
+          cloudfront: `<circle cx="16" cy="16" r="9" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16" cy="16" r="3.5" fill="#fff"/><path d="M16 4v3M16 25v3M4 16h3M25 16h3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
+          waf: `<path d="M16 5l9 4v7c0 5.5-3.8 9.8-9 11-5.2-1.2-9-5.5-9-11V9l9-4z" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M11 15h10M11 19h10" stroke="#fff" stroke-width="1.6"/>`,
+          iam: `<circle cx="16" cy="11" r="4" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M9 25c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
+          apigw: `<path d="M8 9v14M24 9v14M12 13l4 3-4 3M20 13l-4 3 4 3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+          lambda: `<path d="M10 25l6-13 6 13M13 7h3.5l6.5 18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+          sqs: `<rect x="7" y="10" width="4" height="12" rx="1" fill="#fff"/><rect x="14" y="10" width="4" height="12" rx="1" fill="#fff"/><rect x="21" y="10" width="4" height="12" rx="1" fill="#fff"/>`,
+          sns: `<circle cx="9" cy="16" r="3" fill="#fff"/><circle cx="23" cy="9" r="2.5" fill="#fff"/><circle cx="23" cy="16" r="2.5" fill="#fff"/><circle cx="23" cy="23" r="2.5" fill="#fff"/><path d="M12 15l8.5-5M12 16h8.5M12 17l8.5 5" stroke="#fff" stroke-width="1.6"/>`,
+          eventbridge: `<circle cx="16" cy="16" r="7" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M6 16h4M22 16h4M16 6v4M16 22v4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
+          dynamodb: `<path d="M18 6L9 17h7l-2 9 9-11h-7l2-9z" fill="#fff"/>`,
+          s3: `<ellipse cx="16" cy="9" rx="8" ry="3" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M8 9v14c0 1.7 3.6 3 8 3s8-1.3 8-3V9" fill="none" stroke="#fff" stroke-width="1.8"/>`,
+          cloudwatch: `<circle cx="15" cy="15" r="6.5" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M20 20l5 5M12 17v-3M15 17v-5M18 17v-4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
+          alb: `<circle cx="9" cy="16" r="2.5" fill="#fff"/><circle cx="23" cy="10" r="2.5" fill="#fff"/><circle cx="23" cy="16" r="2.5" fill="#fff"/><circle cx="23" cy="22" r="2.5" fill="#fff"/><path d="M11.5 16h9M11.5 15l9-4.5M11.5 17l9 4.5" stroke="#fff" stroke-width="1.6"/>`,
+          ec2: `<rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M13 6v3M19 6v3M13 23v3M19 23v3M6 13h3M6 19h3M23 13h3M23 19h3" stroke="#fff" stroke-width="1.6"/>`,
+          ecs: `<polygon points="16,6 25,11 25,21 16,26 7,21 7,11" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M7 11l9 5 9-5M16 16v10" fill="none" stroke="#fff" stroke-width="1.6"/>`,
+          elasticache: `<rect x="8" y="8" width="6.5" height="6.5" rx="1" fill="#fff"/><rect x="17.5" y="8" width="6.5" height="6.5" rx="1" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="8" y="17.5" width="6.5" height="6.5" rx="1" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="17.5" y="17.5" width="6.5" height="6.5" rx="1" fill="#fff"/>`,
+          rds: `<ellipse cx="16" cy="9" rx="8" ry="3" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M8 9v14c0 1.7 3.6 3 8 3s8-1.3 8-3V9M8 16c0 1.7 3.6 3 8 3s8-1.3 8-3" fill="none" stroke="#fff" stroke-width="1.6"/>`,
+          dx: `<rect x="6" y="11" width="6" height="10" rx="1" fill="none" stroke="#fff" stroke-width="1.8"/><rect x="20" y="11" width="6" height="10" rx="1" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M12 16h8" stroke="#fff" stroke-width="2"/>`,
+          oracle: `<ellipse cx="16" cy="10" rx="8" ry="3" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M8 10v12c0 1.7 3.6 3 8 3s8-1.3 8-3V10" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16" cy="17" r="2.2" fill="#fff"/>`
+        };
+
+        return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" style="flex-shrink:0;border-radius:7px;">
+          <rect width="32" height="32" rx="7" fill="${bg}"/>
+          ${glyphs[type] || glyphs.lambda}
+        </svg>`;
+      }
+
+      /* ----------------------------------------------------------------------
+         B. AWS ARCHITECTURAL CONTAINERS & DEDICATED RESIZE HANDLES LAYER
+         ---------------------------------------------------------------------- */
+      const DEFAULT_CONTAINERS = {
+        global:  { id: "global",  cls: "zone-global",    label: "AWS Global Edge", x: 18, y: 62, w: 220, h: 950 },
+        region:  { id: "region",  cls: "zone-region",    label: "AWS Cloud · Región us-east-2 (Ohio)", x: 260, y: 62, w: 1380, h: 950 },
+        managed: { id: "managed", cls: "zone-managed",   label: "Servicios Serverless & Managed (Region Scope · Fuera de VPC)", x: 282, y: 98, w: 1336, h: 270 },
+        vpc:     { id: "vpc",     cls: "zone-vpc",       label: "Amazon VPC · 10.0.0.0/16", x: 282, y: 386, w: 1336, h: 604 },
+        azA:     { id: "azA",     cls: "zone-az-a",      label: "Availability Zone us-east-2a", x: 304, y: 426, w: 635, h: 544 },
+        azB:     { id: "azB",     cls: "zone-az-b",      label: "Availability Zone us-east-2b", x: 960, y: 426, w: 635, h: 544 },
+        pubA:    { id: "pubA",    cls: "zone-pub-a",     label: "Public Subnet · 10.0.1.0/24", x: 322, y: 466, w: 599, h: 160 },
+        pubB:    { id: "pubB",    cls: "zone-pub-b",     label: "Public Subnet · 10.0.3.0/24", x: 978, y: 466, w: 599, h: 160 },
+        privA:   { id: "privA",   cls: "zone-priv-a",    label: "Private Subnet · 10.0.2.0/24", x: 322, y: 642, w: 599, h: 310 },
+        privB:   { id: "privB",   cls: "zone-priv-b",    label: "Private Subnet · 10.0.4.0/24", x: 978, y: 642, w: 599, h: 310 },
+        onprem:  { id: "onprem",  cls: "zone-onprem",    label: "Corporate Data Center (On-Premise)", x: 1662, y: 62, w: 255, h: 950 },
+        dr:      { id: "dr",      cls: "zone-dr-region", label: "AWS DR Region · us-east-1 (Virginia)", x: 1662, y: 62, w: 255, h: 950 }
+      };
+
+      function cloneDefaultContainers() {
+        return JSON.parse(JSON.stringify(DEFAULT_CONTAINERS));
+      }
+
+      function pointInRect(px, py, r) {
+        return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+      }
+
+      function expandRectToFitNode(rect, node, padTop = 44, padSide = 30) {
+        const minX = node.x - padSide;
+        const minY = node.y - padTop;
+        const maxX = node.x + NODE_W + padSide;
+        const maxY = node.y + NODE_H + padSide;
+
+        if (minX < rect.x) { rect.w += (rect.x - minX); rect.x = minX; }
+        if (minY < rect.y) { rect.h += (rect.y - minY); rect.y = minY; }
+        if (maxX > rect.x + rect.w) rect.w = maxX - rect.x;
+        if (maxY > rect.y + rect.h) rect.h = maxY - rect.y;
+      }
+
+      function ensureContainerHierarchy(c) {
+        const wrapChildren = (parent, children, padTop = 38, padSide = 16) => {
+          children.forEach(ch => {
+            if (ch.x - padSide < parent.x) { parent.w += parent.x - (ch.x - padSide); parent.x = ch.x - padSide; }
+            if (ch.y - padTop < parent.y) { parent.h += parent.y - (ch.y - padTop); parent.y = ch.y - padTop; }
+            if (ch.x + ch.w + padSide > parent.x + parent.w) parent.w = ch.x + ch.w + padSide - parent.x;
+            if (ch.y + ch.h + padSide > parent.y + parent.h) parent.h = ch.y + ch.h + padSide - parent.y;
+          });
+        };
+        wrapChildren(c.azA, [c.pubA, c.privA], 38, 16);
+        wrapChildren(c.azB, [c.pubB, c.privB], 38, 16);
+        wrapChildren(c.vpc, [c.azA, c.azB], 40, 20);
+        wrapChildren(c.region, [c.managed, c.vpc], 40, 22);
+      }
+
+      function autoExpandContainersForNodes(nodes, containers) {
+        nodes.forEach(node => {
+          const cx = node.x + NODE_W / 2;
+          const cy = node.y + NODE_H / 2;
+
+          if (pointInRect(cx, cy, containers.global)) expandRectToFitNode(containers.global, node, 42, 20);
+          else if (pointInRect(cx, cy, containers.onprem)) {
+            expandRectToFitNode(containers.onprem, node, 42, 22);
+            expandRectToFitNode(containers.dr, node, 42, 22);
+          }
+          else if (pointInRect(cx, cy, containers.managed)) expandRectToFitNode(containers.managed, node, 44, 28);
+          else if (pointInRect(cx, cy, containers.pubA)) expandRectToFitNode(containers.pubA, node, 40, 24);
+          else if (pointInRect(cx, cy, containers.pubB)) expandRectToFitNode(containers.pubB, node, 40, 24);
+          else if (pointInRect(cx, cy, containers.privA)) expandRectToFitNode(containers.privA, node, 40, 24);
+          else if (pointInRect(cx, cy, containers.privB)) expandRectToFitNode(containers.privB, node, 40, 24);
+          else if (pointInRect(cx, cy, containers.vpc)) expandRectToFitNode(containers.vpc, node, 42, 24);
+          else if (pointInRect(cx, cy, containers.region)) expandRectToFitNode(containers.region, node, 42, 24);
+        });
+        ensureContainerHierarchy(containers);
+      }
+
+      function getVisibleContainersList() {
+        const isDrScenario = state.scenarioKey === "sc8";
+        const hasRightBox = state.nodes.some(n => n.type === "oracle" || n.type === "dx" || n.x > 1620);
+
+        const list = [
+          state.containers.global,
+          state.containers.region,
+          state.containers.managed,
+          state.containers.vpc,
+          state.containers.azA,
+          state.containers.azB,
+          state.containers.pubA,
+          state.containers.pubB,
+          state.containers.privA,
+          state.containers.privB
+        ];
+        if (hasRightBox && !isDrScenario) list.push(state.containers.onprem);
+        if (hasRightBox && isDrScenario) list.push(state.containers.dr);
+        return list;
+      }
+
+      function renderContainersAndHandles() {
+        const boundariesLayer = document.getElementById("boundariesLayer");
+        const handlesLayer = document.getElementById("resizeHandlesLayer");
+
+        boundariesLayer.style.display = state.showBoundaries ? "block" : "none";
+        handlesLayer.style.display = state.showBoundaries ? "block" : "none";
+
+        if (!state.showBoundaries) {
+          boundariesLayer.innerHTML = "";
+          handlesLayer.innerHTML = "";
+          return;
+        }
+
+        const list = getVisibleContainersList();
+
+        // 1. Render tinted architectural boundaries in #boundariesLayer (z-index: 2, below nodes)
+        boundariesLayer.innerHTML = list.map(z => {
+          const isDropTarget = state.hoveredZoneId === z.id;
+          return `
+            <div class="aws-zone ${z.cls} ${isDropTarget ? "drop-target" : ""}" data-zone-id="${z.id}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;">
+              <span class="aws-zone-label">${z.label}</span>
+            </div>
+          `;
+        }).join("");
+
+        // 2. Render 22x22px corner resize handles in dedicated top overlay #resizeHandlesLayer (z-index: 25)
+        handlesLayer.innerHTML = list.map(z => {
+          const isResizingThis = state.activeResize && state.activeResize.containerId === z.id;
+          const handleX = z.x + z.w;
+          const handleY = z.y + z.h;
+          return `
+            <div class="container-resize-handle ${isResizingThis ? "resizing" : ""}"
+                 data-resize-zone="${z.id}"
+                 style="left:${handleX}px;top:${handleY}px;"
+                 title="Arrastra para redimensionar ${z.label}">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#16191F" stroke-width="2" stroke-linecap="round">
+                <line x1="10" y1="3" x2="3" y2="10"/>
+                <line x1="10" y1="7" x2="7" y2="10"/>
+              </svg>
+            </div>
+          `;
+        }).join("");
+
+        handlesLayer.querySelectorAll(".container-resize-handle").forEach(handle => {
+          handle.addEventListener("pointerdown", e => {
+            e.stopPropagation();
+            e.preventDefault();
+            const containerId = handle.dataset.resizeZone;
+            const zObj = state.containers[containerId];
+            if (!zObj) return;
+
+            if (handle.setPointerCapture) {
+              try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            state.activeResize = {
+              containerId,
+              startX: e.clientX,
+              startY: e.clientY,
+              origW: zObj.w,
+              origH: zObj.h
+            };
+            handle.classList.add("resizing");
+          });
+        });
+      }
+
+      window.addEventListener("pointermove", e => {
+        if (!state.activeResize) return;
+        const { containerId, startX, startY, origW, origH } = state.activeResize;
+        const zObj = state.containers[containerId];
+        if (!zObj) return;
+
+        const dx = (e.clientX - startX) / state.zoom;
+        const dy = (e.clientY - startY) / state.zoom;
+        zObj.w = Math.max(180, Math.round(origW + dx));
+        zObj.h = Math.max(110, Math.round(origH + dy));
+
+        if (containerId === "onprem") {
+          state.containers.dr.w = zObj.w;
+          state.containers.dr.h = zObj.h;
+        } else if (containerId === "dr") {
+          state.containers.onprem.w = zObj.w;
+          state.containers.onprem.h = zObj.h;
+        }
+
+        const zoneEl = document.querySelector(`.aws-zone[data-zone-id="${containerId}"]`);
+        if (zoneEl) {
+          zoneEl.style.width = zObj.w + "px";
+          zoneEl.style.height = zObj.h + "px";
+        }
+        const handleEl = document.querySelector(`.container-resize-handle[data-resize-zone="${containerId}"]`);
+        if (handleEl) {
+          handleEl.style.left = (zObj.x + zObj.w) + "px";
+          handleEl.style.top = (zObj.y + zObj.h) + "px";
+        }
+      });
+
+      window.addEventListener("pointerup", () => {
+        if (!state.activeResize) return;
+        state.activeResize = null;
+        renderContainersAndHandles();
+        renderInspectorCards();
+        saveActiveWorkspaceLocal();
+      });
+
+      /* ----------------------------------------------------------------------
+         C. SERVICE-SPECIFIC CHAOS ENGINEERING FAULTS
+         ---------------------------------------------------------------------- */
+      const FAULTS_BY_TYPE = {
+        route53: [
+          { id: "outage", label: "Caída Total (Outage / DNS Fail)" },
+          { id: "latency", label: "Pico de Latencia (+240 ms)" }
+        ],
+        cloudfront: [
+          { id: "outage", label: "Caída Total (Edge Outage)" },
+          { id: "latency", label: "Origin Shield Miss (+240 ms)" }
+        ],
+        waf: [
+          { id: "wafBlock", label: "WAF Edge Guard Activo (Filtra Bots)" },
+          { id: "outage", label: "Caída Total (Outage / Kill Node)" }
+        ],
+        iam: [
+          { id: "iam403", label: "403 AccessDenied (Least Privilege)" },
+          { id: "outage", label: "Caída Total (STS Timeout)" }
+        ],
+        alb: [
+          { id: "outage", label: "Caída Total (Outage / AZ Down)" },
+          { id: "latency", label: "Pico de Latencia (+240 ms)" },
+          { id: "throttle429", label: "HTTP 503 / 429 Target Overload" }
+        ],
+        apigw: [
+          { id: "outage", label: "Caída Total (Outage / Kill Node)" },
+          { id: "latency", label: "Pico de Latencia (+240 ms)" },
+          { id: "throttle429", label: "Throttling HTTP 429 (Rate Limit)" }
+        ],
+        lambda: [
+          { id: "outage", label: "Caída Total (Outage / Kill Node)" },
+          { id: "latency", label: "Pico de Latencia (+240 ms / Cold Start)" },
+          { id: "throttle429", label: "Throttling HTTP 429 (Concurrencia)" }
+        ],
+        ec2: [
+          { id: "outage", label: "Caída Total (Outage / Kill Node)" },
+          { id: "latency", label: "Pico de Latencia (+240 ms)" },
+          { id: "throttle429", label: "Agotamiento de Hilos (Pool Full)" }
+        ],
+        ecs: [
+          { id: "outage", label: "Caída Total (Task Crash / Outage)" },
+          { id: "latency", label: "Pico de Latencia (+240 ms)" },
+          { id: "throttle429", label: "Tormenta de Reintentos / CPU 100%" }
+        ],
+        sqs: [
+          { id: "poisonNoDlq", label: "Poison Pill SIN DLQ (Pérdida)" },
+          { id: "poisonWithDlq", label: "Poison Pill CON DLQ (Aislado)" },
+          { id: "latency", label: "Retraso de Visibilidad (+240 ms)" }
+        ],
+        sns: [
+          { id: "snsLoss", label: "Amnesia Pub/Sub (Sin Suscriptor)" },
+          { id: "outage", label: "Caída Total (Outage / Kill Node)" }
+        ],
+        eventbridge: [
+          { id: "outage", label: "Caída Total (Event Bus Down)" },
+          { id: "latency", label: "Pico de Latencia (+240 ms)" }
+        ],
+        dynamodb: [
+          { id: "outage", label: "Caída Total (Outage / Kill Node)" },
+          { id: "latency", label: "Pico de Latencia (+240 ms)" },
+          { id: "throttle429", label: "ProvisionedThroughputExceeded (429)" }
+        ],
+        rds: [
+          { id: "outage", label: "Caída Total (Outage / AZ Down)" },
+          { id: "rdsLock", label: "Row-Lock / Connection Pool Exhaustion" },
+          { id: "latency", label: "Pico de Latencia IOPS (+240 ms)" }
+        ],
+        elasticache: [
+          { id: "outage", label: "Caída Total (Cache Node Down)" },
+          { id: "latency", label: "Cache Stampede / Eviction (+240 ms)" }
+        ],
+        cloudwatch: [
+          { id: "cwAlarm", label: "Forzar Alarma Activa (ALARM)" },
+          { id: "outage", label: "Caída Total (Ingestion Delay)" }
+        ],
+        dx: [
+          { id: "outage", label: "Corte de Enlace Direct Connect" },
+          { id: "latency", label: "Degradación BGP / Latencia (+240 ms)" }
+        ],
+        oracle: [
+          { id: "outage", label: "Caída Total (Core DB Down)" },
+          { id: "rdsLock", label: "Bloqueo Legacy Oracle Core" }
+        ],
+        s3: [
+          { id: "outage", label: "Caída Total (Bucket Unavailable)" },
+          { id: "throttle429", label: "SlowDown 503 / 429 Prefix" }
+        ]
+      };
+
+      /* ----------------------------------------------------------------------
+         D. 8 SCENARIOS WITH GENEROUS 300PX+ SPACING & STAGGERED BRANCHES
+         ---------------------------------------------------------------------- */
+      const SCENARIOS = {
+        sc1: {
+          title: "1. Síncrono vs. SQS + DLQ (Serverless)",
+          antes: {
+            desc: "Acoplamiento síncrono API Gateway → Lambda → DynamoDB bajo ráfaga: saturación de concurrencia y pérdida de peticiones.",
+            nodes: [
+              { id: "n1", type: "route53",  label: "Route 53",      x: 38,   y: 165, maxCap: 2500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "apigw",    label: "API Gateway",   x: 320,  y: 165, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "lambda",   label: "Orders Lambda", x: 640,  y: 165, maxCap: 280,  sqsThreshold: 120, faults: { throttle429: true, latency: true } },
+              { id: "n4", type: "dynamodb", label: "Orders Table",  x: 980,  y: 165, maxCap: 1200, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "HTTPS" },
+              { id: "e2", source: "n2", target: "n3", label: "Sync" },
+              { id: "e3", source: "n3", target: "n4", label: "PutItem" }
+            ]
+          },
+          despues: {
+            desc: "Desacoplado con Amazon SQS + DLQ + CloudWatch: absorbe picos, aísla poison pills y mantiene SLA 100% con 0 mensajes perdidos.",
+            nodes: [
+              { id: "n1", type: "route53",    label: "Route 53",          x: 38,   y: 185, maxCap: 2500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "apigw",      label: "API Gateway",       x: 305,  y: 185, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "sqs",        label: "Orders SQS + DLQ",  x: 605,  y: 185, maxCap: 2000, sqsThreshold: 120, faults: { poisonWithDlq: true } },
+              { id: "n4", type: "lambda",     label: "Worker Lambda",     x: 935,  y: 118, maxCap: 950,  sqsThreshold: 120, faults: {} },
+              { id: "n5", type: "dynamodb",   label: "Orders Table",      x: 1265, y: 118, maxCap: 1800, sqsThreshold: 120, faults: {} },
+              { id: "n6", type: "cloudwatch", label: "CloudWatch Alarms", x: 935,  y: 268, maxCap: 2000, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "HTTPS" },
+              { id: "e2", source: "n2", target: "n3", label: "SendMsg" },
+              { id: "e3", source: "n3", target: "n4", label: "Batch", curveOffset: -18 },
+              { id: "e4", source: "n4", target: "n5", label: "PutItem" },
+              { id: "e5", source: "n3", target: "n6", label: "Metric", curveOffset: 22 }
+            ]
+          }
+        },
+
+        sc2: {
+          title: "2. Single-AZ vs. Multi-AZ (ALB + RDS)",
+          antes: {
+            desc: "Despliegue en una sola AZ (us-east-2a). Ante caída de zona, ALB y RDS quedan fuera de servicio.",
+            nodes: [
+              { id: "n1", type: "route53", label: "Route 53",        x: 38,  y: 500, maxCap: 2500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "alb",     label: "ALB (AZ-2a)",     x: 490, y: 500, maxCap: 1200, sqsThreshold: 120, faults: { outage: true } },
+              { id: "n3", type: "ecs",     label: "ECS App (AZ-2a)", x: 490, y: 675, maxCap: 600,  sqsThreshold: 120, faults: { throttle429: true } },
+              { id: "n4", type: "rds",     label: "RDS Single-AZ",   x: 490, y: 845, maxCap: 450,  sqsThreshold: 120, faults: { outage: true } }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "DNS / HTTP" },
+              { id: "e2", source: "n2", target: "n3", label: "Forward" },
+              { id: "e3", source: "n3", target: "n4", label: "SQL" }
+            ]
+          },
+          despues: {
+            desc: "Alta disponibilidad Multi-AZ (us-east-2a y us-east-2b) con ALB balanceando tráfico y RDS Multi-AZ Standby.",
+            nodes: [
+              { id: "n1", type: "route53", label: "Route 53",          x: 38,   y: 500, maxCap: 2500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "alb",     label: "ALB Multi-AZ",      x: 490,  y: 500, maxCap: 2000, sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "ecs",     label: "ECS (AZ-2a)",       x: 490,  y: 675, maxCap: 900,  sqsThreshold: 120, faults: {} },
+              { id: "n4", type: "ecs",     label: "ECS (AZ-2b)",       x: 1120, y: 675, maxCap: 900,  sqsThreshold: 120, faults: {} },
+              { id: "n5", type: "rds",     label: "RDS Primary (2a)",  x: 490,  y: 845, maxCap: 850,  sqsThreshold: 120, faults: {} },
+              { id: "n6", type: "rds",     label: "RDS Standby (2b)",  x: 1120, y: 845, maxCap: 850,  sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "HTTPS" },
+              { id: "e2", source: "n2", target: "n3", label: "50%" },
+              { id: "e3", source: "n2", target: "n4", label: "50%", curveOffset: -20 },
+              { id: "e4", source: "n3", target: "n5", label: "Write" },
+              { id: "e5", source: "n4", target: "n5", label: "Write", curveOffset: 22 },
+              { id: "e6", source: "n5", target: "n6", label: "Sync Rep" }
+            ]
+          }
+        },
+
+        sc3: {
+          title: "3. Lambda sin reserva vs. Throttling 429",
+          antes: {
+            desc: "Tráfico nominal dentro de la concurrencia reservada de AWS Lambda: ejecuciones rápidas y SLA al 100%.",
+            nodes: [
+              { id: "n1", type: "apigw",      label: "API Gateway",     x: 310,  y: 185, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "lambda",     label: "Checkout Lambda", x: 630,  y: 185, maxCap: 900,  sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "dynamodb",   label: "Cart DynamoDB",   x: 960,  y: 120, maxCap: 1600, sqsThreshold: 120, faults: {} },
+              { id: "n4", type: "cloudwatch", label: "CW Throttles",    x: 960,  y: 265, maxCap: 2000, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "Invoke" },
+              { id: "e2", source: "n2", target: "n3", label: "Update", curveOffset: -18 },
+              { id: "e3", source: "n2", target: "n4", label: "Metrics", curveOffset: 18 }
+            ]
+          },
+          despues: {
+            desc: "Ráfaga súbita supera la cuota de concurrencia: Lambda devuelve HTTP 429, sube p99 y CloudWatch dispara alarma hacia SNS.",
+            nodes: [
+              { id: "n1", type: "apigw",      label: "API Gateway",     x: 310,  y: 185, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "lambda",     label: "Checkout Lambda", x: 620,  y: 185, maxCap: 260,  sqsThreshold: 120, faults: { throttle429: true, latency: true } },
+              { id: "n3", type: "dynamodb",   label: "Cart DynamoDB",   x: 950,  y: 120, maxCap: 1600, sqsThreshold: 120, faults: {} },
+              { id: "n4", type: "cloudwatch", label: "CW Alarm 429",    x: 950,  y: 265, maxCap: 2000, sqsThreshold: 120, faults: { cwAlarm: true } },
+              { id: "n5", type: "sns",        label: "SNS On-Call",     x: 1290, y: 265, maxCap: 2000, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "Burst" },
+              { id: "e2", source: "n2", target: "n3", label: "Update", curveOffset: -18 },
+              { id: "e3", source: "n2", target: "n4", label: "429 Metric", curveOffset: 18 },
+              { id: "e4", source: "n4", target: "n5", label: "Alert" }
+            ]
+          }
+        },
+
+        sc4: {
+          title: "4. Híbrido Direct Connect + Oracle",
+          antes: {
+            desc: "Enlace dedicado AWS Direct Connect operando nominalmente entre VPC Privada y Core Oracle On-Premise.",
+            nodes: [
+              { id: "n1", type: "apigw",  label: "Core API GW",      x: 320,  y: 185, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "ecs",    label: "Adapter ECS (2b)", x: 1020, y: 685, maxCap: 850,  sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "dx",     label: "Direct Connect",   x: 1365, y: 685, maxCap: 800,  sqsThreshold: 120, faults: {} },
+              { id: "n4", type: "oracle", label: "Oracle On-Prem",   x: 1690, y: 685, maxCap: 650,  sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "VPC Link" },
+              { id: "e2", source: "n2", target: "n3", label: "BGP / VLAN" },
+              { id: "e3", source: "n3", target: "n4", label: "JDBC" }
+            ]
+          },
+          despues: {
+            desc: "Corte en Direct Connect y bloqueo en Oracle On-Premise: propagación de error aguas arriba y disparo de latencia p99.",
+            nodes: [
+              { id: "n1", type: "apigw",  label: "Core API GW",      x: 320,  y: 185, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "ecs",    label: "Adapter ECS (2b)", x: 1020, y: 685, maxCap: 850,  sqsThreshold: 120, faults: { throttle429: true } },
+              { id: "n3", type: "dx",     label: "Direct Connect",   x: 1365, y: 685, maxCap: 800,  sqsThreshold: 120, faults: { outage: true } },
+              { id: "n4", type: "oracle", label: "Oracle On-Prem",   x: 1690, y: 685, maxCap: 500,  sqsThreshold: 120, faults: { rdsLock: true } }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "VPC Link" },
+              { id: "e2", source: "n2", target: "n3", label: "Timeout" },
+              { id: "e3", source: "n3", target: "n4", label: "Blocked" }
+            ]
+          }
+        },
+
+        sc5: {
+          title: "5. Operación a ciegas vs. CloudWatch → SNS",
+          antes: {
+            desc: "Operación a ciegas: RDS sufre bloqueo de conexiones degradando el SLA, pero la alarma CloudWatch está deshabilitada.",
+            nodes: [
+              { id: "n1", type: "alb",        label: "ALB Public",      x: 490, y: 500, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "ec2",        label: "App EC2 (2a)",    x: 490, y: 675, maxCap: 650,  sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "rds",        label: "RDS PostgreSQL",  x: 490, y: 845, maxCap: 400,  sqsThreshold: 120, faults: { rdsLock: true } },
+              { id: "n4", type: "cloudwatch", label: "CW (Sin Alarma)", x: 960, y: 185, maxCap: 2000, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "HTTP" },
+              { id: "e2", source: "n2", target: "n3", label: "SQL" },
+              { id: "e3", source: "n3", target: "n4", label: "Logs" }
+            ]
+          },
+          despues: {
+            desc: "Observabilidad proactiva: CloudWatch detecta saturación en RDS y dispara notificación inmediata vía Amazon SNS Ops.",
+            nodes: [
+              { id: "n1", type: "alb",        label: "ALB Public",     x: 490,  y: 500, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "ec2",        label: "App EC2 (2a)",   x: 490,  y: 675, maxCap: 650,  sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "rds",        label: "RDS PostgreSQL", x: 490,  y: 845, maxCap: 400,  sqsThreshold: 120, faults: { rdsLock: true } },
+              { id: "n4", type: "cloudwatch", label: "CW DB Alarm",    x: 960,  y: 185, maxCap: 2000, sqsThreshold: 120, faults: { cwAlarm: true } },
+              { id: "n5", type: "sns",        label: "SNS Ops Team",   x: 1320, y: 185, maxCap: 2000, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "HTTP" },
+              { id: "e2", source: "n2", target: "n3", label: "SQL" },
+              { id: "e3", source: "n3", target: "n4", label: "DB Metric" },
+              { id: "e4", source: "n4", target: "n5", label: "Pager/Email" }
+            ]
+          }
+        },
+
+        sc6: {
+          title: "6. Borde expuesto vs. Route 53 + WAF + IAM",
+          antes: {
+            desc: "Borde sin WAF ni mínimo privilegio: inundación de bots satura el ALB/Lambda y rol IAM amplio accede a S3.",
+            nodes: [
+              { id: "n1", type: "route53", label: "Route 53",    x: 38,   y: 185, maxCap: 2500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "alb",     label: "ALB Sin WAF", x: 490,  y: 500, maxCap: 450,  sqsThreshold: 120, faults: { outage: true } },
+              { id: "n3", type: "lambda",  label: "App Lambda",  x: 490,  y: 675, maxCap: 350,  sqsThreshold: 120, faults: { throttle429: true } },
+              { id: "n4", type: "s3",      label: "S3 Sensible", x: 1020, y: 185, maxCap: 2000, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "Bot Flood" },
+              { id: "e2", source: "n2", target: "n3", label: "Invoke" },
+              { id: "e3", source: "n3", target: "n4", label: "Wildcard *" }
+            ]
+          },
+          despues: {
+            desc: "AWS WAF filtra bots permitiendo tráfico legítimo saludable (100%) hacia ALB/Lambda, mientras IAM bloquea con 403 AccessDenied el acceso indebido a S3.",
+            nodes: [
+              { id: "n1", type: "route53", label: "Route 53",        x: 38,   y: 155, maxCap: 2500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "waf",     label: "AWS WAF Shield",  x: 38,   y: 335, maxCap: 2500, sqsThreshold: 120, faults: { wafBlock: true } },
+              { id: "n3", type: "iam",     label: "IAM Least Priv",  x: 38,   y: 525, maxCap: 2500, sqsThreshold: 120, faults: { iam403: true } },
+              { id: "n4", type: "alb",     label: "ALB Protegido",   x: 490,  y: 500, maxCap: 1800, sqsThreshold: 120, faults: {} },
+              { id: "n5", type: "lambda",  label: "App Lambda",      x: 490,  y: 675, maxCap: 1200, sqsThreshold: 120, faults: {} },
+              { id: "n6", type: "s3",      label: "S3 Privado",      x: 1020, y: 185, maxCap: 2500, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "DNS" },
+              { id: "e2", source: "n2", target: "n4", label: "Clean HTTPS" },
+              { id: "e3", source: "n4", target: "n5", label: "Invoke" },
+              { id: "e4", source: "n5", target: "n3", label: "Auth Check" },
+              { id: "e5", source: "n3", target: "n6", label: "403 Denied" }
+            ]
+          }
+        },
+
+        sc7: {
+          title: "7. Tormenta de Reintentos vs. Circuit Breaker + ElastiCache",
+          antes: {
+            desc: "Efecto avalancha (Retry Storm): un bloqueo en RDS dispara reintentos agresivos sin backoff desde ECS, multiplicando la carga y colapsando toda la VPC.",
+            nodes: [
+              { id: "n1", type: "alb", label: "ALB Ingress",      x: 490,  y: 500, maxCap: 1600, sqsThreshold: 120, faults: { latency: true } },
+              { id: "n2", type: "ecs", label: "API Service (2a)", x: 490,  y: 675, maxCap: 320,  sqsThreshold: 120, faults: { throttle429: true, latency: true } },
+              { id: "n3", type: "ecs", label: "Worker ECS (2b)",  x: 1120, y: 675, maxCap: 320,  sqsThreshold: 120, faults: { throttle429: true } },
+              { id: "n4", type: "rds", label: "RDS Saturated",    x: 490,  y: 845, maxCap: 280,  sqsThreshold: 120, faults: { rdsLock: true } }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "4x Retries" },
+              { id: "e2", source: "n2", target: "n3", label: "Cascade" },
+              { id: "e3", source: "n2", target: "n4", label: "Storm SQL" },
+              { id: "e4", source: "n3", target: "n4", label: "Storm SQL" }
+            ]
+          },
+          despues: {
+            desc: "ElastiCache Redis absorbe el 92% de lecturas y un Circuit Breaker corta reintentos en cascada, estabilizando p99 a ~20 ms.",
+            nodes: [
+              { id: "n1", type: "alb",         label: "ALB + Backoff",     x: 490,  y: 500, maxCap: 2000, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "ecs",         label: "ECS + CircuitBrk",  x: 490,  y: 675, maxCap: 1200, sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "elasticache", label: "ElastiCache Redis", x: 1120, y: 675, maxCap: 2200, sqsThreshold: 120, faults: {} },
+              { id: "n4", type: "rds",         label: "RDS Multi-AZ",      x: 780,  y: 845, maxCap: 1200, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "Jitter OK" },
+              { id: "e2", source: "n2", target: "n3", label: "92% Hit" },
+              { id: "e3", source: "n2", target: "n4", label: "8% Write" }
+            ]
+          }
+        },
+
+        sc8: {
+          title: "8. Fallo Regional vs. Multi-Región Route 53 Failover",
+          antes: {
+            desc: "Despliegue Single-Region en us-east-2 (Ohio): ante degradación total de la región primaria, el 100% del tráfico falla.",
+            nodes: [
+              { id: "n1", type: "route53",  label: "Route 53 Single", x: 38,   y: 185, maxCap: 2500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "apigw",    label: "API us-east-2",   x: 340,  y: 185, maxCap: 1500, sqsThreshold: 120, faults: { outage: true } },
+              { id: "n3", type: "lambda",   label: "Core us-east-2",  x: 690,  y: 185, maxCap: 900,  sqsThreshold: 120, faults: { outage: true } },
+              { id: "n4", type: "dynamodb", label: "DDB Local Table", x: 1050, y: 185, maxCap: 1500, sqsThreshold: 120, faults: { outage: true } }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "Primary" },
+              { id: "e2", source: "n2", target: "n3", label: "Down" },
+              { id: "e3", source: "n3", target: "n4", label: "Down" }
+            ]
+          },
+          despues: {
+            desc: "Arquitectura Multi-Región Activo-Pasivo: Route 53 Health Check conmuta automáticamente hacia us-east-1 (Virginia) respaldada por DynamoDB Global Tables.",
+            nodes: [
+              { id: "n1", type: "route53",  label: "Route 53 Failover", x: 38,   y: 185, maxCap: 2500, sqsThreshold: 120, faults: {} },
+              { id: "n2", type: "apigw",    label: "API us-east-2",     x: 340,  y: 185, maxCap: 1500, sqsThreshold: 120, faults: {} },
+              { id: "n3", type: "dynamodb", label: "DDB Global (2)",    x: 820,  y: 185, maxCap: 2000, sqsThreshold: 120, faults: {} },
+              { id: "n4", type: "apigw",    label: "API DR (east-1)",   x: 1690, y: 185, maxCap: 1800, sqsThreshold: 120, faults: {} },
+              { id: "n5", type: "dynamodb", label: "DDB Global (1)",    x: 1690, y: 365, maxCap: 2000, sqsThreshold: 120, faults: {} }
+            ],
+            edges: [
+              { id: "e1", source: "n1", target: "n2", label: "Health OK" },
+              { id: "e2", source: "n2", target: "n3", label: "Local R/W" },
+              { id: "e3", source: "n1", target: "n4", label: "Failover", curveOffset: -36 },
+              { id: "e4", source: "n3", target: "n5", label: "Global Sync", curveOffset: 24 }
+            ]
+          }
+        }
+      };
+
+      /* ----------------------------------------------------------------------
+         E. BUILT-IN COMMUNITY GALLERY PRESETS
+         ---------------------------------------------------------------------- */
+      const COMMUNITY_GALLERY_PRESETS = [
+        {
+          id: "preset-serverless-event-driven",
+          name: "Event-Driven Serverless Order Pipeline (Well-Architected)",
+          author: "AWS Solutions Architect",
+          graph: {
+            nodes: [
+              { id: "g1", type: "cloudfront",  label: "CloudFront CDN",   x: 38,   y: 185, maxCap: 2500, faults: {} },
+              { id: "g2", type: "apigw",       label: "HTTP API Gateway", x: 315,  y: 185, maxCap: 1800, faults: {} },
+              { id: "g3", type: "eventbridge", label: "EventBridge Bus",  x: 615,  y: 185, maxCap: 2000, faults: {} },
+              { id: "g4", type: "sqs",         label: "Fulfillment SQS",  x: 915,  y: 185, maxCap: 2000, faults: {} },
+              { id: "g5", type: "lambda",      label: "Processor Lambda", x: 1215, y: 118, maxCap: 1200, faults: {} },
+              { id: "g6", type: "dynamodb",    label: "Orders DynamoDB",  x: 1410, y: 268, maxCap: 2000, faults: {} }
+            ],
+            edges: [
+              { id: "ge1", source: "g1", target: "g2", label: "HTTPS" },
+              { id: "ge2", source: "g2", target: "g3", label: "PutEvents" },
+              { id: "ge3", source: "g3", target: "g4", label: "Route" },
+              { id: "ge4", source: "g4", target: "g5", label: "Poll", curveOffset: -15 },
+              { id: "ge5", source: "g5", target: "g6", label: "Transact", curveOffset: 15 }
+            ]
+          }
+        },
+        {
+          id: "preset-fintech-3tier",
+          name: "Fintech 3-Tier Multi-AZ + ElastiCache + RDS",
+          author: "Cloud Resilience Guild",
+          graph: {
+            nodes: [
+              { id: "f1", type: "waf",         label: "AWS WAF Shield",    x: 38,   y: 500, maxCap: 2500, faults: {} },
+              { id: "f2", type: "alb",         label: "ALB Multi-AZ",      x: 490,  y: 500, maxCap: 2200, faults: {} },
+              { id: "f3", type: "ecs",         label: "Core ECS (2a)",     x: 490,  y: 675, maxCap: 1100, faults: {} },
+              { id: "f4", type: "ecs",         label: "Core ECS (2b)",     x: 1120, y: 675, maxCap: 1100, faults: {} },
+              { id: "f5", type: "elasticache", label: "ElastiCache Redis", x: 1120, y: 845, maxCap: 2400, faults: {} },
+              { id: "f6", type: "rds",         label: "RDS Multi-AZ",      x: 490,  y: 845, maxCap: 1500, faults: {} }
+            ],
+            edges: [
+              { id: "fe1", source: "f1", target: "f2", label: "Filtered" },
+              { id: "fe2", source: "f2", target: "f3", label: "50%" },
+              { id: "fe3", source: "f2", target: "f4", label: "50%", curveOffset: -18 },
+              { id: "fe4", source: "f4", target: "f5", label: "Read" },
+              { id: "fe5", source: "f3", target: "f6", label: "Write" }
+            ]
+          }
+        }
+      ];
+
+      /* ----------------------------------------------------------------------
+         F. APPLICATION STATE & URL HYDRATION
+         ---------------------------------------------------------------------- */
+      const urlParams = new URLSearchParams(window.location.search);
+      const initialWs = (urlParams.get("ws") || "jurado-aws").trim() || "jurado-aws";
+      const initialApi = (urlParams.get("api") || "http://127.0.0.1:3000").trim().replace(/\/+$/, "");
+
+      const state = {
+        workspaceId: initialWs,
+        apiBase: initialApi,
+        scenarioKey: "sc1",
+        mode: "antes",
+        ingressRps: 460,
+        paused: false,
+        nodes: [],
+        edges: [],
+        containers: cloneDefaultContainers(),
+        selectedId: null,
+        selectedType: null,
+        connectMode: false,
+        connectSourceId: null,
+        currentTopologyId: null,
+        zoom: 0.68,
+        panX: 12,
+        panY: 12,
+        showBoundaries: true,
+        hoveredZoneId: null,
+        activeResize: null,
+        particles: [],
+        slidingSamples: [],
+        liveMetrics: { sla: 100.0, throughput: 460, p99: 24, lostPerSec: 0 }
+      };
+
+      document.getElementById("wsInput").value = state.workspaceId;
+      updateApiShortLabel();
+
+      function updateApiShortLabel() {
+        const clean = state.apiBase.replace(/^https?:\/\//, "");
+        document.getElementById("apiShortLabel").textContent = clean.length > 26 ? clean.slice(0, 26) + "…" : clean;
+      }
+
+      /* ----------------------------------------------------------------------
+         G. INNERMOST CONTAINER & SPATIAL AWS ZONE DETECTOR
+         ---------------------------------------------------------------------- */
+      function getInnermostZoneId(x, y) {
+        const cx = x + NODE_W / 2;
+        const cy = y + NODE_H / 2;
+        const c = state.containers;
+
+        const isDrScenario = state.scenarioKey === "sc8";
+        const hasRightBox = state.nodes.some(n => n.type === "oracle" || n.type === "dx" || n.x > 1620);
+
+        if (hasRightBox && isDrScenario && pointInRect(cx, cy, c.dr)) return "dr";
+        if (pointInRect(cx, cy, c.onprem)) return "onprem";
+        if (pointInRect(cx, cy, c.global)) return "global";
+        if (pointInRect(cx, cy, c.pubA)) return "pubA";
+        if (pointInRect(cx, cy, c.pubB)) return "pubB";
+        if (pointInRect(cx, cy, c.privA)) return "privA";
+        if (pointInRect(cx, cy, c.privB)) return "privB";
+        if (pointInRect(cx, cy, c.azA)) return "azA";
+        if (pointInRect(cx, cy, c.azB)) return "azB";
+        if (pointInRect(cx, cy, c.vpc)) return "vpc";
+        if (pointInRect(cx, cy, c.managed)) return "managed";
+        if (pointInRect(cx, cy, c.region)) return "region";
+        return null;
+      }
+
+      function detectAwsLocation(x, y) {
+        const zId = getInnermostZoneId(x, y);
+
+        switch (zId) {
+          case "dr":
+            return {
+              zone: "AWS DR Region · us-east-1 (N. Virginia)",
+              advisory: "Región secundaria de contingencia activa mediante Route 53 Failover y DynamoDB Global Tables.",
+              isPublicSubnet: false
+            };
+          case "onprem":
+            return {
+              zone: "Corporate Data Center (On-Premise)",
+              advisory: "Infraestructura externa conectada mediante AWS Direct Connect o Site-to-Site VPN.",
+              isPublicSubnet: false
+            };
+          case "global":
+            return {
+              zone: "AWS Global Edge Network",
+              advisory: "Capa perimetral global (Route 53, CloudFront, WAF, IAM) fuera de la Región.",
+              isPublicSubnet: false
+            };
+          case "managed":
+            return {
+              zone: "Región us-east-2 · Servicios Serverless / Managed",
+              advisory: "Servicio gestionado a nivel de Región (fuera de subredes VPC).",
+              isPublicSubnet: false
+            };
+          case "pubA":
+            return {
+              zone: "VPC · Availability Zone us-east-2a · Public Subnet (10.0.1.0/24)",
+              advisory: "Subred pública con ruta hacia Internet Gateway (ideal para ALB / NAT Gateway).",
+              isPublicSubnet: true
+            };
+          case "pubB":
+            return {
+              zone: "VPC · Availability Zone us-east-2b · Public Subnet (10.0.3.0/24)",
+              advisory: "Subred pública Multi-AZ con salida directa a Internet Gateway.",
+              isPublicSubnet: true
+            };
+          case "privA":
+            return {
+              zone: "VPC · Availability Zone us-east-2a · Private Subnet (10.0.2.0/24)",
+              advisory: "Aislamiento privado recomendado para cómputo interno y bases de datos.",
+              isPublicSubnet: false
+            };
+          case "privB":
+            return {
+              zone: "VPC · Availability Zone us-east-2b · Private Subnet (10.0.4.0/24)",
+              advisory: "Aislamiento Multi-AZ recomendado para alta disponibilidad y réplicas Standby.",
+              isPublicSubnet: false
+            };
+          case "azA":
+            return {
+              zone: "VPC · Availability Zone us-east-2a",
+              advisory: "Ubicado dentro de AZ us-east-2a; arrastra dentro de una Public o Private Subnet para definir ruteo.",
+              isPublicSubnet: false
+            };
+          case "azB":
+            return {
+              zone: "VPC · Availability Zone us-east-2b",
+              advisory: "Ubicado dentro de AZ us-east-2b; arrastra dentro de una Public o Private Subnet para definir ruteo.",
+              isPublicSubnet: false
+            };
+          case "vpc":
+            return {
+              zone: "Amazon VPC · 10.0.0.0/16 (Borde / Gateway)",
+              advisory: "Componente de red en el límite de la VPC.",
+              isPublicSubnet: false
+            };
+          case "region":
+            return {
+              zone: "AWS Cloud · Región us-east-2 (Ohio)",
+              advisory: "Dentro de la Región AWS us-east-2.",
+              isPublicSubnet: false
+            };
+          default:
+            return {
+              zone: "Arquitectura Externa / Sin Contenedor AWS",
+              advisory: "Arrastra el servicio dentro de Global Edge, Serverless, VPC o una Subred AWS.",
+              isPublicSubnet: false
+            };
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         H. LEFT SIDEBAR PALETTE (4 OFFICIAL AWS FAMILIES)
+         ---------------------------------------------------------------------- */
+      function renderPalette() {
+        const groups = [
+          "Borde, Red & Seguridad",
+          "Cómputo & Contenedores",
+          "Integración & Mensajería",
+          "Bases de Datos & Caché"
+        ];
+        const container = document.getElementById("paletteContent");
+        container.innerHTML = groups.map(group => {
+          const items = SERVICE_CATALOG.filter(s => s.group === group);
+          return `
+            <div class="palette-section">
+              <div class="palette-section-title">${group}</div>
+              ${items.map(item => `
+                <div class="palette-item" draggable="true" data-type="${item.type}">
+                  ${renderAwsIconSvg(item.type, 26)}
+                  <div class="palette-item-info">
+                    <span class="palette-item-name">${item.name}</span>
+                    <span class="palette-item-sub">${item.sub}</span>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        }).join("");
+
+        container.querySelectorAll(".palette-item").forEach(el => {
+          el.addEventListener("dragstart", ev => {
+            ev.dataTransfer.setData("text/aws-type", el.dataset.type);
+          });
+          el.addEventListener("click", () => {
+            addServiceNode(el.dataset.type);
+          });
+        });
+      }
+
+      function addServiceNode(type, customX, customY) {
+        const meta = getServiceMeta(type);
+        const id = "n_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4);
+        const offset = (state.nodes.length % 5) * 24;
+        const node = {
+          id,
+          type,
+          label: meta.name,
+          x: typeof customX === "number" ? customX : meta.defX + offset,
+          y: typeof customY === "number" ? customY : meta.defY + offset,
+          maxCap: meta.defCap || 1000,
+          sqsThreshold: 120,
+          faults: {}
+        };
+        state.nodes.push(node);
+        state.selectedId = id;
+        state.selectedType = "node";
+        saveActiveWorkspaceLocal();
+        renderAll();
+        showToast(`Servicio añadido: ${meta.name}`);
+      }
+
+      function clearCanvasToBlank() {
+        state.nodes = [];
+        state.edges = [];
+        state.containers = cloneDefaultContainers();
+        state.particles = [];
+        state.slidingSamples = [];
+        state.selectedId = null;
+        state.selectedType = null;
+        state.currentTopologyId = null;
+        state.liveMetrics = { sla: 100.0, throughput: 0, p99: 0, lostPerSec: 0 };
+
+        document.getElementById("bannerTitle").textContent = "Lienzo en Blanco (Arquitectura Personalizada)";
+        document.getElementById("bannerDesc").textContent = "Haz clic o arrastra servicios AWS desde el panel izquierdo hacia las subredes y conéctalos.";
+        document.getElementById("hudSlaVal").textContent = "100.0%";
+        document.getElementById("hudThroughputVal").textContent = "0 rps";
+        document.getElementById("hudP99Val").textContent = "0 ms";
+        document.getElementById("hudLostVal").textContent = "0/s";
+
+        saveActiveWorkspaceLocal();
+        renderAll();
+        showToast("Lienzo limpio listo para diseñar desde cero");
+      }
+
+      function loadScenario(key, mode, skipLocalCheck = true) {
+        state.scenarioKey = key;
+        state.mode = mode;
+        document.getElementById("scenarioSelect").value = key;
+        document.getElementById("btnAntes").classList.toggle("active", mode === "antes");
+        document.getElementById("btnDespues").classList.toggle("active", mode === "despues");
+
+        if (!skipLocalCheck) {
+          const saved = loadActiveWorkspaceLocal();
+          if (saved && Array.isArray(saved.nodes) && saved.nodes.length > 0) {
+            state.nodes = saved.nodes;
+            state.edges = saved.edges || [];
+            state.containers = saved.containers || cloneDefaultContainers();
+            state.selectedId = state.nodes[0]?.id || null;
+            state.selectedType = state.selectedId ? "node" : null;
+            state.particles = [];
+            state.slidingSamples = [];
+            updateScenarioBanner();
+            renderAll();
+            return;
+          }
+        }
+
+        const sc = SCENARIOS[key][mode];
+        state.nodes = JSON.parse(JSON.stringify(sc.nodes));
+        state.edges = JSON.parse(JSON.stringify(sc.edges));
+        state.containers = cloneDefaultContainers();
+        autoExpandContainersForNodes(state.nodes, state.containers);
+        state.selectedId = state.nodes[0] ? state.nodes[0].id : null;
+        state.selectedType = state.selectedId ? "node" : null;
+        state.particles = [];
+        state.slidingSamples = [];
+        updateScenarioBanner();
+        saveActiveWorkspaceLocal();
+        renderAll();
+      }
+
+      function updateScenarioBanner() {
+        const scObj = SCENARIOS[state.scenarioKey];
+        if (!scObj) return;
+        const variant = scObj[state.mode];
+        document.getElementById("bannerTitle").textContent = scObj.title;
+        document.getElementById("bannerDesc").textContent = variant.desc;
+      }
+
+      /* ----------------------------------------------------------------------
+         I. UPSTREAM BACKPRESSURE & CASCADE PROPAGATION PHYSICS
+         ---------------------------------------------------------------------- */
+      function evaluateOwnNodeState(node) {
+        const f = node.faults || {};
+        const cap = node.maxCap || 1000;
+        const overloaded = state.ingressRps > cap;
+
+        if (f.cwAlarm) return { status: "alarm", badge: "ALARM", color: "#E7157B", lat: 45, dropRatio: 0, upstreamBackpressure: null };
+        if (f.iam403) return { status: "warn", badge: "403 GUARD", color: "#E7157B", lat: 18, dropRatio: 0, upstreamBackpressure: null };
+        if (f.wafBlock) return { status: "ok", badge: "WAF ACTIVE", color: "#1D8102", lat: 14, dropRatio: 0, upstreamBackpressure: null };
+        if (f.poisonWithDlq) return { status: "warn", badge: "DLQ ISOLATED", color: "#FF9900", lat: 36, dropRatio: 0, upstreamBackpressure: null };
+
+        if (f.outage || f.rdsLock || f.poisonNoDlq) {
+          return {
+            status: "crit",
+            badge: f.poisonNoDlq ? "POISON LOSS" : f.rdsLock ? "DB LOCKED" : "OUTAGE",
+            color: "#D13212",
+            lat: 1420,
+            dropRatio: 0.85,
+            upstreamBackpressure: "crit"
+          };
+        }
+        if (f.throttle429 || f.snsLoss || overloaded) {
+          const ratio = overloaded ? Math.min(0.85, (state.ingressRps - cap) / state.ingressRps) : 0.45;
+          return {
+            status: "crit",
+            badge: f.snsLoss ? "SNS LOSS" : "THROTTLED 429",
+            color: "#D13212",
+            lat: 780,
+            dropRatio: ratio,
+            upstreamBackpressure: "crit"
+          };
+        }
+        if (f.latency || state.ingressRps > cap * 0.85) {
+          return {
+            status: "warn",
+            badge: "DEGRADED",
+            color: "#FF9900",
+            lat: 264,
+            dropRatio: 0.08,
+            upstreamBackpressure: "warn"
+          };
+        }
+        return { status: "ok", badge: "HEALTHY", color: "#1D8102", lat: 20, dropRatio: 0, upstreamBackpressure: null };
+      }
+
+      function computeEvaluatedGraph() {
+        const evalMap = new Map();
+        state.nodes.forEach(n => {
+          evalMap.set(n.id, { ...evaluateOwnNodeState(n), propagatedFrom: null });
+        });
+
+        for (let step = 0; step < 6; step++) {
+          let changed = false;
+          state.edges.forEach(edge => {
+            const srcNode = state.nodes.find(n => n.id === edge.source);
+            const tgtNode = state.nodes.find(n => n.id === edge.target);
+            if (!srcNode || !tgtNode) return;
+
+            if (srcNode.type === "sqs" || srcNode.type === "eventbridge") return;
+            if (tgtNode.type === "cloudwatch" || tgtNode.type === "sns") return;
+            if (tgtNode.faults?.iam403) return;
+
+            const srcEv = evalMap.get(srcNode.id);
+            const tgtEv = evalMap.get(tgtNode.id);
+            if (!srcEv || !tgtEv || !tgtEv.upstreamBackpressure) return;
+
+            if (tgtEv.upstreamBackpressure === "crit" && srcEv.status !== "crit") {
+              srcEv.status = "crit";
+              srcEv.badge = "CASCADE ERR";
+              srcEv.color = "#D13212";
+              srcEv.lat = Math.max(srcEv.lat, tgtEv.lat + 45);
+              srcEv.dropRatio = Math.max(srcEv.dropRatio, tgtEv.dropRatio * 0.85);
+              srcEv.upstreamBackpressure = "crit";
+              srcEv.propagatedFrom = tgtNode.label;
+              changed = true;
+            } else if (tgtEv.upstreamBackpressure === "warn" && srcEv.status === "ok") {
+              srcEv.status = "warn";
+              srcEv.badge = "DEGRADED";
+              srcEv.color = "#FF9900";
+              srcEv.lat = Math.max(srcEv.lat, tgtEv.lat + 30);
+              srcEv.dropRatio = Math.max(srcEv.dropRatio, 0.05);
+              srcEv.upstreamBackpressure = "warn";
+              srcEv.propagatedFrom = tgtNode.label;
+              changed = true;
+            }
+          });
+          if (!changed) break;
+        }
+
+        return evalMap;
+      }
+
+      function computeEdgeFlows() {
+        const nodeMap = new Map(state.nodes.map(n => [n.id, n]));
+        const nodeEval = computeEvaluatedGraph();
+
+        return state.edges.map(edge => {
+          const src = nodeMap.get(edge.source);
+          const tgt = nodeMap.get(edge.target);
+          if (!src || !tgt) return { edge, flow: "ok", color: "#1D8102", lat: 20, dropRatio: 0 };
+
+          const sEv = nodeEval.get(src.id);
+          const tEv = nodeEval.get(tgt.id);
+
+          if (src.type === "cloudwatch" && sEv.status === "alarm") {
+            return { edge, flow: "alarm", color: "#E7157B", lat: 28, dropRatio: 0 };
+          }
+          if (tgt.type === "cloudwatch" && (sEv.status === "crit" || sEv.status === "warn")) {
+            return { edge, flow: "alarm", color: "#E7157B", lat: 24, dropRatio: 0 };
+          }
+          if (src.faults?.iam403 || tgt.faults?.iam403 || (edge.label && edge.label.includes("403"))) {
+            return { edge, flow: "iam403", color: "#E7157B", lat: 15, dropRatio: 0 };
+          }
+          if (tgt.type === "sqs" && tgt.faults?.poisonWithDlq) {
+            return { edge, flow: "warn", color: "#FF9900", lat: 36, dropRatio: 0 };
+          }
+          if (src.type === "sqs" && src.faults?.poisonWithDlq) {
+            return { edge, flow: "ok", color: "#1D8102", lat: 26, dropRatio: 0 };
+          }
+          if (sEv.status === "crit" || tEv.status === "crit") {
+            const isLost = Boolean(tgt.faults?.poisonNoDlq || src.faults?.poisonNoDlq || tgt.faults?.snsLoss || sEv.dropRatio > 0 || tEv.dropRatio > 0);
+            return {
+              edge,
+              flow: isLost ? "lost" : "crit",
+              color: "#D13212",
+              lat: Math.max(sEv.lat, tEv.lat),
+              dropRatio: Math.max(sEv.dropRatio, tEv.dropRatio)
+            };
+          }
+          if (sEv.status === "warn" || tEv.status === "warn") {
+            return {
+              edge,
+              flow: "warn",
+              color: "#FF9900",
+              lat: Math.max(sEv.lat, tEv.lat),
+              dropRatio: Math.max(sEv.dropRatio, tEv.dropRatio)
+            };
+          }
+          return { edge, flow: "ok", color: "#1D8102", lat: 20, dropRatio: 0 };
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         J. RENDER NODES (Z-INDEX 10, FREE DRAG), EDGES (Z-INDEX 5) & INSPECTOR
+         ---------------------------------------------------------------------- */
+      function renderAll() {
+        renderContainersAndHandles();
+        renderNodes();
+        renderEdges();
+        renderInspectorCards();
+        applyStageTransform();
+      }
+
+      function renderNodes() {
+        const layer = document.getElementById("nodesLayer");
+        const evalMap = computeEvaluatedGraph();
+
+        layer.innerHTML = state.nodes.map(node => {
+          const meta = getServiceMeta(node.type);
+          const ev = evalMap.get(node.id) || evaluateOwnNodeState(node);
+          const isSel = state.selectedType === "node" && state.selectedId === node.id;
+          const cap = node.maxCap || 1000;
+
+          return `
+            <div class="aws-node state-${ev.status} ${isSel ? "selected" : ""}" data-id="${node.id}" style="left:${node.x}px;top:${node.y}px;">
+              <div class="node-head">
+                ${renderAwsIconSvg(node.type, 28)}
+                <div class="node-titles">
+                  <div class="node-title" title="${node.label}">${node.label}</div>
+                  <div class="node-sub">${meta.sub} · ${cap} rps</div>
+                </div>
+              </div>
+              <div class="node-footer">
+                <span style="color:#545B64;">~${ev.lat} ms</span>
+                <span class="badge-pill badge-${ev.status}">${ev.badge}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        layer.querySelectorAll(".aws-node").forEach(el => {
+          el.addEventListener("pointerdown", ev => {
+            ev.stopPropagation();
+            const id = el.dataset.id;
+
+            if (state.connectMode && state.connectSourceId) {
+              if (state.connectSourceId !== id) {
+                state.edges.push({
+                  id: "e_" + Date.now().toString(36),
+                  source: state.connectSourceId,
+                  target: id,
+                  label: "Sync"
+                });
+                saveActiveWorkspaceLocal();
+                showToast("Conexión creada");
+              }
+              state.connectMode = false;
+              state.connectSourceId = null;
+              document.getElementById("btnConnectMode").classList.remove("hdr-btn-orange");
+              renderAll();
+              return;
+            }
+
+            if (state.connectMode && !state.connectSourceId) {
+              state.connectSourceId = id;
+              state.selectedId = id;
+              state.selectedType = "node";
+              renderAll();
+              showToast("Ahora haz clic en el servicio destino...");
+              return;
+            }
+
+            state.selectedId = id;
+            state.selectedType = "node";
+            renderAll();
+
+            const node = state.nodes.find(n => n.id === id);
+            const nodeEl = document.querySelector(`.aws-node[data-id="${id}"]`);
+            if (nodeEl) nodeEl.classList.add("dragging");
+
+            const startMouseX = ev.clientX;
+            const startMouseY = ev.clientY;
+            const origX = node.x;
+            const origY = node.y;
+
+            function onMove(moveEv) {
+              node.x = Math.max(12, Math.min(2200, Math.round(origX + (moveEv.clientX - startMouseX) / state.zoom)));
+              node.y = Math.max(55, Math.min(1300, Math.round(origY + (moveEv.clientY - startMouseY) / state.zoom)));
+
+              if (nodeEl) {
+                nodeEl.style.left = node.x + "px";
+                nodeEl.style.top = node.y + "px";
+              }
+
+              // Highlight drop-target container without auto-expanding the previous container
+              const nextHoveredZone = getInnermostZoneId(node.x, node.y);
+              if (nextHoveredZone !== state.hoveredZoneId) {
+                state.hoveredZoneId = nextHoveredZone;
+                renderContainersAndHandles();
+              }
+
+              renderEdges();
+            }
+
+            function onUp() {
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", onUp);
+              if (nodeEl) nodeEl.classList.remove("dragging");
+              state.hoveredZoneId = null;
+              saveActiveWorkspaceLocal();
+              renderAll();
+            }
+
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+          });
+        });
+      }
+
+      function computeBezierPoints(src, tgt, edgeObj, branchIndex = 0, branchTotal = 1) {
+        const sx = src.x + NODE_W / 2, sy = src.y + NODE_H / 2;
+        const tx = tgt.x + NODE_W / 2, ty = tgt.y + NODE_H / 2;
+        const explicitOffset = typeof edgeObj?.curveOffset === "number" ? edgeObj.curveOffset : 0;
+        const fanSpread = branchTotal > 1 ? (branchIndex - (branchTotal - 1) / 2) * 26 : 0;
+        const totalOffset = explicitOffset || fanSpread;
+
+        let x1, y1, x2, y2, cx1, cy1, cx2, cy2;
+        if (Math.abs(tx - sx) >= Math.abs(ty - sy) * 0.85) {
+          const right = tx >= sx;
+          x1 = right ? src.x + NODE_W : src.x;
+          y1 = sy + (totalOffset * 0.35);
+          x2 = right ? tgt.x : tgt.x + NODE_W;
+          y2 = ty;
+          const dx = Math.max(65, Math.abs(x2 - x1) * 0.48);
+          cx1 = right ? x1 + dx : x1 - dx;
+          cy1 = y1 + totalOffset;
+          cx2 = right ? x2 - dx : x2 + dx;
+          cy2 = y2 + totalOffset * 0.5;
+        } else {
+          const down = ty >= sy;
+          x1 = sx + (totalOffset * 0.35);
+          y1 = down ? src.y + NODE_H : src.y;
+          x2 = tx;
+          y2 = down ? tgt.y : tgt.y + NODE_H;
+          const dy = Math.max(55, Math.abs(y2 - y1) * 0.48);
+          cx1 = x1 + totalOffset;
+          cy1 = down ? y1 + dy : y1 - dy;
+          cx2 = x2 + totalOffset * 0.5;
+          cy2 = down ? y2 - dy : y2 + dy;
+        }
+        return { x1, y1, x2, y2, cx1, cy1, cx2, cy2 };
+      }
+
+      function evalCubicBezierPoint(b, t) {
+        const u = 1 - t;
+        const x = u * u * u * b.x1 + 3 * u * u * t * b.cx1 + 3 * u * t * t * b.cx2 + t * t * t * b.x2;
+        const y = u * u * u * b.y1 + 3 * u * u * t * b.cy1 + 3 * u * t * t * b.cy2 + t * t * t * b.y2;
+        return { x, y };
+      }
+
+      function renderEdges() {
+        const svg = document.getElementById("edgesSvg");
+        const nodeMap = new Map(state.nodes.map(n => [n.id, n]));
+        const flows = computeEdgeFlows();
+
+        const outGroups = {};
+        flows.forEach(f => {
+          outGroups[f.edge.source] = outGroups[f.edge.source] || [];
+          outGroups[f.edge.source].push(f.edge.id);
+        });
+
+        const defs = `
+          <defs>
+            <marker id="arr-ok" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto">
+              <path d="M0,1 L8,4.5 L0,8 Z" fill="#1D8102" />
+            </marker>
+            <marker id="arr-warn" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto">
+              <path d="M0,1 L8,4.5 L0,8 Z" fill="#FF9900" />
+            </marker>
+            <marker id="arr-crit" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto">
+              <path d="M0,1 L8,4.5 L0,8 Z" fill="#D13212" />
+            </marker>
+            <marker id="arr-alarm" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto">
+              <path d="M0,1 L8,4.5 L0,8 Z" fill="#E7157B" />
+            </marker>
+          </defs>
+        `;
+
+        const paths = flows.map(({ edge, flow, color }) => {
+          const src = nodeMap.get(edge.source);
+          const tgt = nodeMap.get(edge.target);
+          if (!src || !tgt) return "";
+
+          const siblings = outGroups[edge.source] || [edge.id];
+          const bIdx = siblings.indexOf(edge.id);
+          const p = computeBezierPoints(src, tgt, edge, bIdx, siblings.length);
+          const d = `M ${p.x1} ${p.y1} C ${p.cx1} ${p.cy1}, ${p.cx2} ${p.cy2}, ${p.x2} ${p.y2}`;
+
+          const markerKey = flow === "lost" || flow === "crit" ? "crit" : flow === "alarm" || flow === "iam403" ? "alarm" : flow === "warn" ? "warn" : "ok";
+          const isSel = state.selectedType === "edge" && state.selectedId === edge.id;
+          const midPt = evalCubicBezierPoint(p, 0.5);
+          const lblText = edge.label || "Sync";
+          const pillW = Math.max(58, lblText.length * 6.5 + 16);
+
+          const animCls = (flow === "lost" || flow === "crit") ? "edge-path-crit" : (flow === "warn") ? "edge-path-warn" : "";
+          const staticDash = (!animCls && edge.label && (edge.label.includes("Send") || edge.label.includes("Metric") || edge.label.includes("Sync"))) ? `stroke-dasharray="5,4"` : "";
+
+          return `
+            <g class="edge-group" data-id="${edge.id}" style="cursor:pointer;">
+              <path d="${d}" fill="none" stroke="transparent" stroke-width="16" />
+              <path class="${animCls}" d="${d}" fill="none" stroke="${isSel ? "#FF9900" : color}" stroke-width="${isSel ? 3.8 : 2.5}" ${staticDash} marker-end="url(#arr-${markerKey})" />
+              <rect x="${midPt.x - pillW / 2}" y="${midPt.y - 9.5}" width="${pillW}" height="18" rx="5" fill="#FFFFFF" stroke="${flow === "crit" || flow === "lost" ? "#D13212" : flow === "warn" ? "#FF9900" : "#D5DBDB"}" stroke-width="1.2" />
+              <text x="${midPt.x}" y="${midPt.y + 3}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${flow === "crit" || flow === "lost" ? "#B91C1C" : "#232F3E"}">${lblText}</text>
+            </g>
+          `;
+        }).join("");
+
+        svg.innerHTML = defs + paths;
+        svg.querySelectorAll(".edge-group").forEach(el => {
+          el.style.pointerEvents = "auto";
+          el.addEventListener("click", ev => {
+            ev.stopPropagation();
+            state.selectedId = el.dataset.id;
+            state.selectedType = "edge";
+            renderAll();
+          });
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         K. RIGHT INSPECTOR PANEL (CARD STACK)
+         ---------------------------------------------------------------------- */
+      function renderInspectorCards() {
+        const cardId = document.getElementById("inspCardIdentity");
+        const cardCap = document.getElementById("inspCardCapacity");
+        const cardChaos = document.getElementById("inspCardChaos");
+
+        if (state.selectedType === "edge") {
+          const edge = state.edges.find(e => e.id === state.selectedId);
+          if (!edge) return;
+          cardId.innerHTML = `
+            <div class="insp-card-header">
+              <span class="insp-card-title">Conexión Seleccionada</span>
+              <button id="btnDelItem" class="mini-btn danger">Eliminar Arista</button>
+            </div>
+            <label style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;">Protocolo / Etiqueta:</label>
+            <input id="edgeLabelInput" type="text" value="${edge.label || ""}" style="width:100%;padding:6px 8px;border:1px solid #D5DBDB;border-radius:7px;font-size:12.5px;font-weight:700;" />
+          `;
+          cardCap.style.display = "none";
+          cardChaos.style.display = "none";
+
+          document.getElementById("edgeLabelInput").addEventListener("input", ev => {
+            edge.label = ev.target.value;
+            renderEdges();
+            saveActiveWorkspaceLocal();
+          });
+          document.getElementById("btnDelItem").addEventListener("click", deleteSelectedItem);
+          return;
+        }
+
+        const node = state.nodes.find(n => n.id === state.selectedId);
+        if (!node) {
+          cardId.innerHTML = `<div style="font-size:12px;color:#545B64;">Selecciona o añade un servicio AWS en el diagrama para inspeccionarlo.</div>`;
+          cardCap.style.display = "none";
+          cardChaos.style.display = "none";
+          return;
+        }
+
+        cardCap.style.display = "block";
+        cardChaos.style.display = "block";
+
+        const meta = getServiceMeta(node.type);
+        const zoneInfo = detectAwsLocation(node.x, node.y);
+        const isDb = node.type === "rds" || node.type === "oracle" || node.type === "elasticache";
+        const waWarning = isDb && zoneInfo.isPublicSubnet;
+        const capVal = node.maxCap || 1000;
+        const sqsThresh = node.sqsThreshold || 120;
+        const availableFaults = FAULTS_BY_TYPE[node.type] || [{ id: "latency", label: "Pico de Latencia (+240 ms)" }];
+        const evalMap = computeEvaluatedGraph();
+        const nodeEv = evalMap.get(node.id);
+
+        cardId.innerHTML = `
+          <div class="insp-node-top">
+            ${renderAwsIconSvg(node.type, 36)}
+            <div class="insp-node-fields">
+              <input id="nodeNameInput" type="text" value="${node.label}" />
+              <div class="insp-family-sub">Familia: ${meta.family}</div>
+            </div>
+            <button id="btnStartEdgeFromCard" class="mini-btn" title="Conectar a otro nodo">→ Conectar</button>
+            <button id="btnDelItem" class="mini-btn danger" title="Eliminar nodo">🗑</button>
+          </div>
+          <div class="zone-detected-box ${waWarning ? "wa-warn" : ""}">
+            <strong class="hdr">Ubicación AWS Detectada:</strong>
+            <code class="path">${zoneInfo.zone}</code>
+            <div style="margin-top:4px;font-size:10.5px;">
+              ${waWarning
+                ? `⚠️ <strong>Alerta Well-Architected:</strong> Una base de datos (${meta.name}) no debe ubicarse en una Subred Pública. Arrástrala hacia una <em>Private Subnet</em> azul.`
+                : zoneInfo.advisory}
+            </div>
+            ${nodeEv && nodeEv.propagatedFrom ? `
+              <div style="margin-top:5px;padding-top:4px;border-top:1px dashed #CBD5E1;color:#B91C1C;font-weight:700;font-size:10.5px;">
+                ⚡ Contrapresión recibida desde: ${nodeEv.propagatedFrom}
+              </div>
+            ` : ""}
+          </div>
+        `;
+
+        cardCap.innerHTML = `
+          <div class="insp-card-header">
+            <span class="insp-card-title">Capacidad &amp; Escalado</span>
+          </div>
+          <div class="slider-label-row">
+            <span>Capacidad Máx (RPS)</span>
+            <span id="capReadout" class="mono-val">${capVal} rps</span>
+          </div>
+          <input id="capSlider" class="aws-slider" type="range" min="100" max="2500" step="50" value="${capVal}" />
+        `;
+
+        cardChaos.innerHTML = `
+          <div class="insp-card-header">
+            <span class="insp-card-title">Inyección de Fallas (Chaos Engineering)</span>
+          </div>
+          ${availableFaults.map(f => `
+            <label class="chaos-row">
+              <span>${f.label}</span>
+              <input type="checkbox" data-fault="${f.id}" ${node.faults && node.faults[f.id] ? "checked" : ""} />
+            </label>
+          `).join("")}
+          ${node.type === "cloudwatch" || node.type === "sqs" ? `
+            <div style="margin-top:9px;padding-top:7px;border-top:1px solid #F1F5F9;">
+              <div class="slider-label-row">
+                <span>Umbral Alarma Cola SQS</span>
+                <span id="sqsThreshReadout" class="mono-val">${sqsThresh} msgs</span>
+              </div>
+              <input id="sqsThreshSlider" class="aws-slider magenta" type="range" min="20" max="500" step="10" value="${sqsThresh}" />
+            </div>
+          ` : ""}
+        `;
+
+        document.getElementById("nodeNameInput").addEventListener("input", ev => {
+          node.label = ev.target.value;
+          renderNodes();
+          saveActiveWorkspaceLocal();
+        });
+
+        document.getElementById("btnStartEdgeFromCard").addEventListener("click", () => {
+          state.connectMode = true;
+          state.connectSourceId = node.id;
+          document.getElementById("btnConnectMode").classList.add("hdr-btn-orange");
+          showToast(`Haz clic en el servicio destino para conectar desde ${node.label}`);
+        });
+
+        document.getElementById("btnDelItem").addEventListener("click", deleteSelectedItem);
+
+        document.getElementById("capSlider").addEventListener("input", ev => {
+          node.maxCap = Number(ev.target.value);
+          document.getElementById("capReadout").textContent = `${node.maxCap} rps`;
+          renderNodes();
+          renderEdges();
+          saveActiveWorkspaceLocal();
+        });
+
+        cardChaos.querySelectorAll("input[data-fault]").forEach(chk => {
+          chk.addEventListener("change", () => {
+            node.faults = node.faults || {};
+            node.faults[chk.dataset.fault] = chk.checked;
+            saveActiveWorkspaceLocal();
+            renderAll();
+          });
+        });
+
+        const sqsSlider = document.getElementById("sqsThreshSlider");
+        if (sqsSlider) {
+          sqsSlider.addEventListener("input", ev => {
+            node.sqsThreshold = Number(ev.target.value);
+            document.getElementById("sqsThreshReadout").textContent = `${node.sqsThreshold} msgs`;
+            saveActiveWorkspaceLocal();
+          });
+        }
+      }
+
+      function deleteSelectedItem() {
+        if (!state.selectedId) return;
+        if (state.selectedType === "node") {
+          state.nodes = state.nodes.filter(n => n.id !== state.selectedId);
+          state.edges = state.edges.filter(e => e.source !== state.selectedId && e.target !== state.selectedId);
+        } else if (state.selectedType === "edge") {
+          state.edges = state.edges.filter(e => e.id !== state.selectedId);
+        }
+        state.selectedId = state.nodes[0]?.id || null;
+        state.selectedType = state.selectedId ? "node" : null;
+        saveActiveWorkspaceLocal();
+        renderAll();
+      }
+
+      /* ----------------------------------------------------------------------
+         L. 60 FPS LUMINOUS TRAFFIC PARTICLES & BOTTOM 5-CARD HUD ENGINE
+         ---------------------------------------------------------------------- */
+      const pCanvas = document.getElementById("particleCanvas");
+      const pCtx = pCanvas.getContext("2d");
+      let lastSpawnTime = 0;
+
+      function recordTelemetrySample(flow, lat, dropRatio) {
+        const isLost = flow === "lost" || (dropRatio > 0 && Math.random() < dropRatio);
+        const isOk = !isLost;
+        state.slidingSamples.push({ ok: isOk, lat, lost: isLost, ts: performance.now() });
+        if (state.slidingSamples.length > 110) state.slidingSamples.shift();
+      }
+
+      function updateFloatingHud() {
+        const now = performance.now();
+        state.slidingSamples = state.slidingSamples.filter(s => now - s.ts < 4000);
+        if (state.slidingSamples.length === 0) return;
+
+        const total = state.slidingSamples.length;
+        const okCount = state.slidingSamples.filter(s => s.ok).length;
+        const lostCount = state.slidingSamples.filter(s => s.lost).length;
+        const sortedLats = state.slidingSamples.map(s => s.lat).sort((a, b) => a - b);
+        const p99Idx = Math.min(sortedLats.length - 1, Math.floor(sortedLats.length * 0.99));
+
+        const sla = Number(((okCount / total) * 100).toFixed(1));
+        const throughput = Math.round(state.ingressRps * (sla / 100));
+        const lostPerSec = Math.max(0, state.ingressRps - throughput);
+        const p99 = Math.round(sortedLats[p99Idx]);
+
+        state.liveMetrics = { sla, throughput, p99, lostPerSec, lostSamples: lostCount };
+
+        const slaEl = document.getElementById("hudSlaVal");
+        slaEl.textContent = `${sla.toFixed(1)}%`;
+        slaEl.className = "kpi-main-val " + (sla >= 96 ? "ok" : sla >= 80 ? "warn" : "crit");
+
+        document.getElementById("hudThroughputVal").textContent = `${throughput} rps`;
+
+        const p99El = document.getElementById("hudP99Val");
+        p99El.textContent = `${p99} ms`;
+        p99El.className = "kpi-main-val " + (p99 <= 120 ? "ok" : p99 <= 500 ? "warn" : "crit");
+
+        const lostEl = document.getElementById("hudLostVal");
+        lostEl.textContent = `${lostPerSec}/s`;
+        lostEl.className = "kpi-main-val " + (lostPerSec === 0 ? "ok" : "crit");
+      }
+
+      function animateParticles(now) {
+        if (!state.paused) {
+          pCtx.clearRect(0, 0, 2400, 1400);
+          const nodeMap = new Map(state.nodes.map(n => [n.id, n]));
+          const flows = computeEdgeFlows();
+
+          const outGroups = {};
+          flows.forEach(f => {
+            outGroups[f.edge.source] = outGroups[f.edge.source] || [];
+            outGroups[f.edge.source].push(f.edge.id);
+          });
+
+          const spawnInterval = Math.max(95, Math.round(360 - (state.ingressRps / 2500) * 240));
+          if (now - lastSpawnTime > spawnInterval && flows.length > 0) {
+            lastSpawnTime = now;
+            flows.forEach(({ edge, flow, color, lat, dropRatio }) => {
+              const siblings = outGroups[edge.source] || [edge.id];
+              state.particles.push({
+                edge,
+                bIdx: siblings.indexOf(edge.id),
+                bTot: siblings.length,
+                source: edge.source,
+                target: edge.target,
+                t: 0,
+                speed: flow === "crit" || flow === "lost" ? 0.011 : flow === "warn" ? 0.014 : 0.021,
+                flow,
+                color,
+                lat,
+                dropRatio
+              });
+            });
+          }
+
+          const nextParticles = [];
+          for (const pt of state.particles) {
+            pt.t += pt.speed;
+            const src = nodeMap.get(pt.source);
+            const tgt = nodeMap.get(pt.target);
+            if (!src || !tgt) continue;
+
+            const maxT = pt.flow === "lost" || pt.flow === "iam403" ? 0.55 : 1.0;
+            if (pt.t >= maxT) {
+              recordTelemetrySample(pt.flow, pt.lat, pt.dropRatio);
+              continue;
+            }
+
+            const b = computeBezierPoints(src, tgt, pt.edge, pt.bIdx, pt.bTot);
+            const pos = evalCubicBezierPoint(b, pt.t);
+
+            pCtx.beginPath();
+            pCtx.arc(pos.x, pos.y, 7.5, 0, Math.PI * 2);
+            pCtx.fillStyle = pt.color + "33";
+            pCtx.fill();
+
+            pCtx.beginPath();
+            pCtx.arc(pos.x, pos.y, 3.8, 0, Math.PI * 2);
+            pCtx.fillStyle = pt.color;
+            pCtx.fill();
+
+            pCtx.beginPath();
+            pCtx.arc(pos.x, pos.y, 1.5, 0, Math.PI * 2);
+            pCtx.fillStyle = "#FFFFFF";
+            pCtx.fill();
+
+            nextParticles.push(pt);
+          }
+
+          state.particles = nextParticles;
+          updateFloatingHud();
+        }
+        requestAnimationFrame(animateParticles);
+      }
+
+      /* ----------------------------------------------------------------------
+         M. ZOOM, PAN & VIEWPORT FIT (#canvasWorld)
+         ---------------------------------------------------------------------- */
+      function applyStageTransform() {
+        const st = document.getElementById("canvasWorld");
+        st.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+        document.getElementById("zoomReadout").textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      function fitCanvasToViewport() {
+        const vp = document.getElementById("canvasViewport");
+        const rect = vp.getBoundingClientRect();
+        const overlay = vp.querySelector(".canvas-top-overlay");
+        const overlayBottom = overlay ? overlay.getBoundingClientRect().bottom - rect.top : 72;
+        const topInset = overlayBottom + 16;
+        const isDrOrHybrid = state.scenarioKey === "sc4" || state.scenarioKey === "sc8" || state.nodes.some(n => n.x > 1620);
+        const contentW = isDrOrHybrid ? 1935 : 1660;
+        const contentH = 1025;
+        let contentTop = 62;
+        Object.values(state.containers || {}).forEach(box => {
+          if (box && typeof box.y === "number") contentTop = Math.min(contentTop, box.y);
+        });
+        state.nodes.forEach(node => {
+          if (typeof node.y === "number") contentTop = Math.min(contentTop, node.y);
+        });
+
+        const scaleX = (rect.width - 24) / contentW;
+        const scaleY = (rect.height - topInset - 20) / contentH;
+        state.zoom = Math.max(0.40, Math.min(0.95, Math.min(scaleX, scaleY)));
+        state.panX = Math.max(10, (rect.width - contentW * state.zoom) / 2);
+        state.panY = topInset - contentTop * state.zoom;
+        applyStageTransform();
+      }
+
+      /* ----------------------------------------------------------------------
+         N. PERSISTENCE, GALLERY & BEDROCK ANALYSIS
+         ---------------------------------------------------------------------- */
+      function getCurrentGraphPayload() {
+        return {
+          scenarioKey: state.scenarioKey,
+          mode: state.mode,
+          region: "us-east-2",
+          ingressRps: state.ingressRps,
+          nodes: state.nodes,
+          edges: state.edges,
+          containers: state.containers
+        };
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function serviceForAnalyze(type) {
+        if (type === "apigw") return "apigateway";
+        if (type === "dx") return "directconnect";
+        if (type === "aurora" || type === "oracle") return "rds";
+        return type;
+      }
+
+      function faultsForAnalyze(node) {
+        const flags = node.faults || {};
+        const faults = [];
+        const push = (type) => {
+          if (!faults.some(item => item.type === type)) faults.push({ type });
+        };
+        if (flags.latency) push("latency");
+        if (flags.throttle429) {
+          push(node.type === "ec2" || node.type === "ecs" ? "thread_exhaustion" : "throttling_429");
+        }
+        if (flags.poisonNoDlq || flags.poisonWithDlq) push("poison_pill");
+        if (flags.rdsLock) push("rds_lock");
+        if (flags.cwAlarm) push("cloudwatch_alarm");
+        if (flags.wafBlock) push("waf_block");
+        if (flags.iam403) push("access_denied");
+        if (flags.snsLoss) push("sns_amnesia");
+        if (flags.outage) {
+          if (node.type === "nat") push("nat_down");
+          else if (node.type === "dx") push("dx_down");
+          else push("az_down");
+        }
+        return faults;
+      }
+
+      function graphForAnalyze() {
+        const nodes = [];
+        const edges = state.edges.map(edge => ({
+          from: edge.source,
+          to: edge.target,
+          kind: edge.label || "traffic"
+        }));
+        state.nodes.forEach(node => {
+          nodes.push({
+            id: node.id,
+            service: serviceForAnalyze(node.type),
+            name: node.label || node.type,
+            faults: faultsForAnalyze(node)
+          });
+          if (node.type === "sqs" && node.faults?.poisonWithDlq && !node.faults?.poisonNoDlq) {
+            const dlqId = `${node.id}-dlq`;
+            nodes.push({ id: dlqId, service: "sqs", name: "DLQ", role: "dlq", faults: [] });
+            edges.push({ from: node.id, to: dlqId, kind: "dlq" });
+          }
+        });
+        return {
+          name: SCENARIOS[state.scenarioKey]?.title || "Arquitectura AWS",
+          phase: state.mode,
+          scenarioId: state.scenarioKey,
+          region: "us-east-2",
+          nodes,
+          edges
+        };
+      }
+
+      function saveActiveWorkspaceLocal() {
+        try {
+          localStorage.setItem(`arpa:${state.workspaceId}`, JSON.stringify(getCurrentGraphPayload()));
+        } catch (_) {}
+      }
+
+      function loadActiveWorkspaceLocal() {
+        try {
+          const raw = localStorage.getItem(`arpa:${state.workspaceId}`);
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function getSavedLibraryLocal() {
+        try {
+          const raw = localStorage.getItem(`arpa_library:${state.workspaceId}`);
+          return raw ? JSON.parse(raw) : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveToLibraryLocal(entry) {
+        try {
+          const list = getSavedLibraryLocal();
+          const idx = list.findIndex(x => x.name === entry.name);
+          if (idx >= 0) list[idx] = entry;
+          else list.unshift(entry);
+          localStorage.setItem(`arpa_library:${state.workspaceId}`, JSON.stringify(list));
+        } catch (_) {}
+      }
+
+      function apiHeaders() {
+        return {
+          "Content-Type": "application/json",
+          "X-Workspace-Id": state.workspaceId
+        };
+      }
+
+      function openSaveModal() {
+        const defaultName = state.nodes.length === 0
+          ? "Arquitectura Vacía"
+          : `${SCENARIOS[state.scenarioKey]?.title || "Arquitectura AWS"} (${state.mode.toUpperCase()})`;
+
+        const modal = document.getElementById("mainModal");
+        document.getElementById("modalTitle").textContent = "Guardar Diagrama de Arquitectura";
+        document.getElementById("modalBody").innerHTML = `
+          <label style="font-size:11.5px;font-weight:800;color:#232F3E;">Nombre de la arquitectura:</label>
+          <input id="saveNameInput" type="text" value="${defaultName}" style="width:100%;padding:7px 10px;border:1px solid #D5DBDB;border-radius:7px;font-size:12.5px;font-weight:700;" />
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;margin-top:4px;cursor:pointer;">
+            <input id="savePublicChk" type="checkbox" style="accent-color:#FF9900;width:15px;height:15px;" />
+            Publicar en la Galería Pública (DynamoDB PublicGalleryIndex)
+          </label>
+          <div style="font-size:11px;color:#545B64;">
+            Workspace activo: <strong>${state.workspaceId}</strong> · Endpoint: <code>${state.apiBase}</code>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+            <button id="btnConfirmSave" class="hdr-btn hdr-btn-orange">Guardar Ahora</button>
+          </div>
+        `;
+        modal.classList.add("open");
+
+        document.getElementById("btnConfirmSave").addEventListener("click", async () => {
+          const nameVal = document.getElementById("saveNameInput").value.trim() || "Arquitectura Sin Título";
+          const isPublic = document.getElementById("savePublicChk").checked;
+          modal.classList.remove("open");
+
+          saveActiveWorkspaceLocal();
+          const graphObj = getCurrentGraphPayload();
+          saveToLibraryLocal({
+            id: "local_" + Date.now().toString(36),
+            name: nameVal,
+            updatedAt: new Date().toLocaleString(),
+            isPublic,
+            graph: graphObj
+          });
+
+          const payload = {
+            name: nameVal,
+            title: nameVal,
+            workspaceId: state.workspaceId,
+            public: isPublic,
+            graph: graphObj,
+            graphJson: JSON.stringify(graphObj)
+          };
+
+          try {
+            const url = state.currentTopologyId
+              ? `${state.apiBase}/topologies/${encodeURIComponent(state.currentTopologyId)}`
+              : `${state.apiBase}/topologies`;
+            const method = state.currentTopologyId ? "PUT" : "POST";
+            const res = await fetch(url, { method, headers: apiHeaders(), body: JSON.stringify(payload) });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (data.id || data.topologyId) state.currentTopologyId = data.id || data.topologyId;
+            showToast(isPublic
+              ? `✅ Guardado en DynamoDB y publicado en la galería: "${nameVal}"`
+              : `✅ Guardado en DynamoDB y Local: "${nameVal}"`);
+          } catch (err) {
+            showToast(`💾 Solo en este navegador (${err.message}): "${nameVal}"`);
+          }
+        });
+      }
+
+      function openApiConfigModal() {
+        const modal = document.getElementById("mainModal");
+        document.getElementById("modalTitle").textContent = "Configuración de API & Cloud Sync (us-east-2)";
+        document.getElementById("modalBody").innerHTML = `
+          <div style="font-size:12px;color:#545B64;">
+            Conecta este simulador a <code>http://127.0.0.1:3000</code> (SAM Local) o a tu URL de <strong>Amazon API Gateway</strong> desplegada en Ohio.
+          </div>
+          <label style="font-size:11.5px;font-weight:800;color:#232F3E;">API Base URL:</label>
+          <input id="modalApiInput" type="text" value="${state.apiBase}" style="width:100%;padding:7px 10px;border:1px solid #D5DBDB;border-radius:7px;font-family:monospace;font-size:12.5px;" />
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+            <button id="btnSaveApiCfg" class="hdr-btn hdr-btn-orange">Aplicar Endpoint</button>
+          </div>
+        `;
+        modal.classList.add("open");
+
+        document.getElementById("btnSaveApiCfg").addEventListener("click", () => {
+          const val = document.getElementById("modalApiInput").value.trim().replace(/\/+$/, "");
+          if (val) {
+            state.apiBase = val;
+            updateApiShortLabel();
+            showToast(`Endpoint actualizado: ${val}`);
+          }
+          modal.classList.remove("open");
+        });
+      }
+
+      async function openTopologiesModal(isGallery) {
+        const modal = document.getElementById("mainModal");
+        const titleEl = document.getElementById("modalTitle");
+        const bodyEl = document.getElementById("modalBody");
+        titleEl.textContent = isGallery
+          ? "Galería Comunitaria de Arquitecturas AWS"
+          : `Diagramas Guardados — Workspace: ${state.workspaceId}`;
+        bodyEl.innerHTML = `<div style="font-size:12px;color:#545B64;">Consultando arquitecturas...</div>`;
+        modal.classList.add("open");
+
+        let items = [];
+        let fromCloud = false;
+
+        try {
+          const endpoint = isGallery
+            ? `${state.apiBase}/gallery`
+            : `${state.apiBase}/topologies?ws=${encodeURIComponent(state.workspaceId)}`;
+          const res = await fetch(endpoint, { headers: apiHeaders() });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          items = Array.isArray(data) ? data : (data.items || data.topologies || []);
+          fromCloud = true;
+        } catch (_) {
+          items = isGallery ? COMMUNITY_GALLERY_PRESETS : getSavedLibraryLocal();
+        }
+
+        if (isGallery && fromCloud) {
+          const examples = COMMUNITY_GALLERY_PRESETS.map(preset => ({ ...preset, builtin: true }));
+          items = items.concat(examples);
+        }
+
+        if (items.length === 0) {
+          bodyEl.innerHTML = `<div style="font-size:12px;color:#545B64;">Aún no tienes diagramas guardados en este workspace. Usa el ícono <strong>Guardar</strong> para almacenar tu diseño.</div>`;
+          return;
+        }
+
+        const badgeInfo = fromCloud
+          ? `<div style="font-size:11px;color:#1D8102;font-weight:700;">● Conectado a DynamoDB (${state.apiBase})</div>`
+          : `<div style="font-size:11px;color:#545B64;font-weight:600;">● Modo Local (${isGallery ? "Plantillas comunitarias incluidas" : "Guardados en este navegador"})</div>`;
+
+        bodyEl.innerHTML = badgeInfo + items.map((item, idx) => {
+          const itemName = item.name || item.title || "Arquitectura sin título";
+          const metaSub = item.author ? `Por: ${item.author}` : (item.updatedAt || item.updated_at || "Guardado");
+          return `
+            <div class="topo-list-item">
+              <div>
+                <div style="font-weight:800;font-size:12.5px;color:#232F3E;">${itemName}</div>
+                <div style="font-size:10.5px;color:#545B64;">${metaSub}</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="mini-btn active" data-load-idx="${idx}">Abrir</button>
+                ${!isGallery ? `<button class="mini-btn danger" data-del-idx="${idx}">🗑</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        bodyEl.querySelectorAll("button[data-load-idx]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const item = items[Number(btn.dataset.loadIdx)];
+            let graph = item.graph || item.graphJson;
+            if (typeof graph === "string") {
+              try { graph = JSON.parse(graph); } catch (_) {}
+            }
+            if (graph && Array.isArray(graph.nodes)) {
+              state.nodes = JSON.parse(JSON.stringify(graph.nodes));
+              state.edges = JSON.parse(JSON.stringify(graph.edges || []));
+              state.containers = graph.containers || cloneDefaultContainers();
+              state.selectedId = state.nodes[0]?.id || null;
+              state.selectedType = state.selectedId ? "node" : null;
+              state.currentTopologyId = fromCloud && !item.builtin ? (item.id || item.topologyId || null) : null;
+              state.particles = [];
+              state.slidingSamples = [];
+              document.getElementById("bannerTitle").textContent = item.name || item.title || "Arquitectura Cargada";
+              document.getElementById("bannerDesc").textContent = "Diagrama cargado desde la biblioteca.";
+              saveActiveWorkspaceLocal();
+              renderAll();
+              fitCanvasToViewport();
+              modal.classList.remove("open");
+              showToast(`Arquitectura abierta: ${item.name || item.title}`);
+            }
+          });
+        });
+
+        bodyEl.querySelectorAll("button[data-del-idx]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const idx = Number(btn.dataset.delIdx);
+            const item = items[idx];
+            if (fromCloud) {
+              try {
+                await fetch(`${state.apiBase}/topologies/${encodeURIComponent(item.id || item.topologyId)}`, {
+                  method: "DELETE",
+                  headers: apiHeaders()
+                });
+              } catch (_) {}
+            } else {
+              const lib = getSavedLibraryLocal();
+              lib.splice(idx, 1);
+              localStorage.setItem(`arpa_library:${state.workspaceId}`, JSON.stringify(lib));
+            }
+            showToast("Diagrama eliminado");
+            openTopologiesModal(false);
+          });
+        });
+      }
+
+      async function analyzeWithBedrock() {
+        const outEl = document.getElementById("bedrockOutput");
+        outEl.innerHTML = `<div>⏳ Consultando Amazon Bedrock (<code>us.amazon.nova-lite-v1:0</code>)...</div>`;
+
+        const payload = {
+          graph: graphForAnalyze(),
+          scenario: SCENARIOS[state.scenarioKey]?.title || "Arquitectura Personalizada",
+          mode: state.mode,
+          metrics: state.liveMetrics
+        };
+
+        try {
+          const res = await fetch(`${state.apiBase}/analyze`, {
+            method: "POST",
+            headers: apiHeaders(),
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          renderBedrockResponse(data);
+        } catch (err) {
+          const localFallback = buildLocalFallbackDiagnosis();
+          localFallback.warning = `API no alcanzable (${err.message}). Auditoría Well-Architected local activa.`;
+          renderBedrockResponse(localFallback);
+        }
+      }
+
+      function buildLocalFallbackDiagnosis() {
+        const recs = [];
+        state.nodes.forEach(n => {
+          const z = detectAwsLocation(n.x, n.y);
+          if ((n.type === "rds" || n.type === "oracle") && z.isPublicSubnet) {
+            recs.push({
+              pilar: "Seguridad",
+              severidad: "Alta",
+              nodo: n.label,
+              recomendacion: "Mueve la base de datos fuera de la Public Subnet hacia una Private Subnet (10.0.2.0/24 o 10.0.4.0/24)."
+            });
+          }
+          if (n.faults?.poisonNoDlq) {
+            recs.push({
+              pilar: "Confiabilidad",
+              severidad: "Alta",
+              nodo: n.label,
+              recomendacion: "Configura una Dead-Letter Queue (DLQ) con maxReceiveCount=3 y una alarma en CloudWatch."
+            });
+          }
+          if (n.faults?.outage) {
+            recs.push({
+              pilar: "Confiabilidad",
+              severidad: "Alta",
+              nodo: n.label,
+              recomendacion: "Elimina puntos únicos de fallo distribuyendo en ambas AZ (us-east-2a y us-east-2b) con Multi-AZ."
+            });
+          }
+        });
+
+        if (recs.length === 0) {
+          recs.push({
+            pilar: "Excelencia Operativa",
+            severidad: "Baja",
+            nodo: "Arquitectura Global",
+            recomendacion: "Topología saludable. Mantén monitoreo activo en Amazon CloudWatch y alertas en AWS Budgets."
+          });
+        }
+        return { source: "fallback", recomendaciones: recs };
+      }
+
+      function nodeLabelForRecommendation(item) {
+        const id = item.nodeId || "";
+        if (id) {
+          const node = state.nodes.find(n => n.id === id);
+          if (node) return node.label || id;
+          if (id.endsWith("-dlq")) return "DLQ";
+          return id;
+        }
+        return item.node || item.nodo || "General";
+      }
+
+      function renderBedrockResponse(data) {
+        const outEl = document.getElementById("bedrockOutput");
+        const src = (data.source || "bedrock").toLowerCase();
+        const badgeHtml = src === "bedrock"
+          ? `<span class="source-tag source-bedrock">source: bedrock · Nova Lite</span>`
+          : src === "stub"
+            ? `<span class="source-tag source-stub">source: stub · Análisis local</span>`
+            : `<span class="source-tag source-fallback">source: fallback · Reglas locales</span>`;
+
+        const noteHtml = data.note
+          ? `<div style="font-size:11px;color:#147EBA;background:#E6F2F8;padding:5px 7px;border-radius:5px;margin-bottom:6px;">${escapeHtml(data.note)}</div>`
+          : "";
+        const warnHtml = data.warning
+          ? `<div style="font-size:11px;color:#92400E;background:#FEF3C7;padding:5px 7px;border-radius:5px;margin-bottom:6px;">⚠️ ${escapeHtml(data.warning)}</div>`
+          : "";
+
+        const items = data.recommendations || data.recomendaciones || data.findings;
+        if (Array.isArray(items) && items.length > 0) {
+          outEl.innerHTML = `
+            ${badgeHtml}
+            ${noteHtml}
+            ${warnHtml}
+            ${items.map(r => {
+              const sev = (r.severity || r.severidad || "Media").toLowerCase();
+              const body = r.text || r.recommendation || r.recomendacion || r.message || "";
+              return `
+                <div class="rec-card ${sev}">
+                  <div class="rec-card-head">
+                    <span>${escapeHtml(r.pillar || r.pilar || "Well-Architected")}</span>
+                    <span>${escapeHtml(r.severity || r.severidad || "INFO")}</span>
+                  </div>
+                  <div style="font-weight:700;font-size:11px;color:#147EBA;margin-bottom:2px;">Nodo: ${escapeHtml(nodeLabelForRecommendation(r))}</div>
+                  <div>${escapeHtml(body)}</div>
+                </div>
+              `;
+            }).join("")}
+          `;
+          return;
+        }
+
+        const prose = data.text || data.analysis || data.summary || data.message || JSON.stringify(data);
+        outEl.innerHTML = `${badgeHtml}${noteHtml}${warnHtml}<div style="white-space:pre-line;">${escapeHtml(prose)}</div>`;
+      }
+
+      function showToast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+      }
+
+      /* ----------------------------------------------------------------------
+         O. EVENT LISTENERS & BOOTSTRAP
+         ---------------------------------------------------------------------- */
+      function setPaletteCollapsed(collapsed) {
+        document.getElementById("leftPalette").classList.toggle("collapsed", collapsed);
+        document.querySelector(".workspace").classList.toggle("palette-hidden", collapsed);
+      }
+      document.getElementById("btnHidePalette").addEventListener("click", () => setPaletteCollapsed(true));
+      document.getElementById("btnShowPalette").addEventListener("click", () => setPaletteCollapsed(false));
+
+      document.getElementById("wsInput").addEventListener("change", ev => {
+        state.workspaceId = ev.target.value.trim() || "jurado-aws";
+        const u = new URL(window.location.href);
+        u.searchParams.set("ws", state.workspaceId);
+        window.history.replaceState({}, "", u);
+        showToast(`Workspace activo: ${state.workspaceId}`);
+      });
+
+      document.getElementById("btnShareWs").addEventListener("click", () => {
+        const u = new URL(window.location.href);
+        u.searchParams.set("ws", state.workspaceId);
+        const ta = document.createElement("textarea");
+        ta.value = u.toString();
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast(`Enlace copiado: ?ws=${state.workspaceId}`);
+      });
+
+      document.getElementById("rpsSlider").addEventListener("input", ev => {
+        state.ingressRps = Number(ev.target.value);
+        document.getElementById("hudRpsLabel").textContent = `${state.ingressRps} RPS`;
+        renderNodes();
+        renderEdges();
+      });
+
+      document.getElementById("scenarioSelect").addEventListener("change", ev => {
+        loadScenario(ev.target.value, state.mode, true);
+        fitCanvasToViewport();
+      });
+
+      document.getElementById("btnAntes").addEventListener("click", () => {
+        loadScenario(state.scenarioKey, "antes", true);
+        fitCanvasToViewport();
+      });
+
+      document.getElementById("btnDespues").addEventListener("click", () => {
+        loadScenario(state.scenarioKey, "despues", true);
+        fitCanvasToViewport();
+      });
+
+      document.getElementById("chkBoundaries").addEventListener("change", ev => {
+        state.showBoundaries = ev.target.checked;
+        renderContainersAndHandles();
+      });
+
+      document.getElementById("btnZoomIn").addEventListener("click", () => {
+        state.zoom = Math.min(1.5, Number((state.zoom + 0.08).toFixed(2)));
+        applyStageTransform();
+      });
+
+      document.getElementById("btnZoomOut").addEventListener("click", () => {
+        state.zoom = Math.max(0.35, Number((state.zoom - 0.08).toFixed(2)));
+        applyStageTransform();
+      });
+
+      document.getElementById("btnAutoFitContainers").addEventListener("click", () => {
+        autoExpandContainersForNodes(state.nodes, state.containers);
+        renderContainersAndHandles();
+        saveActiveWorkspaceLocal();
+        showToast("Contenedores AWS ajustados a los servicios");
+      });
+
+      document.getElementById("btnZoomFit").addEventListener("click", fitCanvasToViewport);
+
+      document.getElementById("btnConnectMode").addEventListener("click", () => {
+        state.connectMode = !state.connectMode;
+        state.connectSourceId = null;
+        document.getElementById("btnConnectMode").classList.toggle("hdr-btn-orange", state.connectMode);
+        if (state.connectMode) showToast("Haz clic en el servicio ORIGEN y luego en el DESTINO");
+      });
+
+      document.getElementById("btnPause").addEventListener("click", () => {
+        state.paused = !state.paused;
+        const iconSvg = document.getElementById("iconPauseSvg");
+        if (state.paused) {
+          iconSvg.innerHTML = `<polygon points="5 3 19 12 5 21 5 3"/>`;
+        } else {
+          iconSvg.innerHTML = `<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>`;
+        }
+        document.getElementById("liveText").textContent = state.paused ? "Telemetry Paused" : "60 FPS Telemetry";
+        document.getElementById("liveDot").classList.toggle("paused", state.paused);
+      });
+
+      document.getElementById("btnClearCanvas").addEventListener("click", clearCanvasToBlank);
+
+      document.getElementById("btnReset").addEventListener("click", () => {
+        loadScenario(state.scenarioKey, state.mode, true);
+        fitCanvasToViewport();
+        showToast("Escenario restaurado");
+      });
+
+      document.getElementById("btnApiConfig").addEventListener("click", openApiConfigModal);
+      document.getElementById("btnSave").addEventListener("click", openSaveModal);
+      document.getElementById("btnLoad").addEventListener("click", () => openTopologiesModal(false));
+      document.getElementById("btnGallery").addEventListener("click", () => openTopologiesModal(true));
+      document.getElementById("btnBedrock").addEventListener("click", analyzeWithBedrock);
+      document.getElementById("btnCloseModal").addEventListener("click", () => {
+        document.getElementById("mainModal").classList.remove("open");
+      });
+
+      // Canvas Pan & Drag-Drop
+      const viewport = document.getElementById("canvasViewport");
+      viewport.addEventListener("wheel", ev => {
+        ev.preventDefault();
+        const delta = ev.deltaY < 0 ? 0.06 : -0.06;
+        state.zoom = Math.max(0.35, Math.min(1.5, Number((state.zoom + delta).toFixed(2))));
+        applyStageTransform();
+      }, { passive: false });
+
+      viewport.addEventListener("pointerdown", ev => {
+        if (
+          ev.target.closest(".aws-node") ||
+          ev.target.closest(".container-resize-handle") ||
+          ev.target.closest(".floating-hud-bottom") ||
+          ev.target.closest(".canvas-top-overlay")
+        ) return;
+
+        viewport.classList.add("panning");
+        const startX = ev.clientX - state.panX;
+        const startY = ev.clientY - state.panY;
+
+        function onPanMove(mEv) {
+          state.panX = mEv.clientX - startX;
+          state.panY = mEv.clientY - startY;
+          applyStageTransform();
+        }
+        function onPanUp() {
+          viewport.classList.remove("panning");
+          window.removeEventListener("pointermove", onPanMove);
+          window.removeEventListener("pointerup", onPanUp);
+        }
+        window.addEventListener("pointermove", onPanMove);
+        window.addEventListener("pointerup", onPanUp);
+      });
+
+      viewport.addEventListener("dragover", ev => ev.preventDefault());
+      viewport.addEventListener("drop", ev => {
+        ev.preventDefault();
+        const type = ev.dataTransfer.getData("text/aws-type");
+        if (!type) return;
+        const rect = viewport.getBoundingClientRect();
+        const logicalX = Math.round((ev.clientX - rect.left - state.panX) / state.zoom - NODE_W / 2);
+        const logicalY = Math.round((ev.clientY - rect.top - state.panY) / state.zoom - NODE_H / 2);
+        addServiceNode(type, logicalX, logicalY);
+      });
+
+      window.addEventListener("resize", fitCanvasToViewport);
+
+      // Boot application
+      renderPalette();
+      loadScenario("sc1", "antes", false);
+      fitCanvasToViewport();
+      requestAnimationFrame(animateParticles);
+    })();
+  </script>
+</body>
+</html>
