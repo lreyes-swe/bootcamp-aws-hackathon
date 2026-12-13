@@ -6,7 +6,9 @@ El navegador dibuja la topología, mueve partículas de tráfico y recalcula tre
 
 Región de todo el proyecto: **us-east-2 (Ohio)**.
 
-**Demo**: [https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x](https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x). _(Se recomienda setear usuario por url `?ws=`)_
+**Demo en línea**: [https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x](https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x). _(Se recomienda setear usuario por url `?ws=`)_
+
+https://github.com/user-attachments/assets/b2d05d56-f93a-42dd-8e80-4f4c555a39e8
 
 ```mermaid
 flowchart TB
@@ -152,19 +154,3 @@ sam deploy --guided --profile sam-deployer
 ```
 
 En el asistente: stack `arpa`, región `us-east-2`, tu correo en `BudgetEmail`, y confirma el changeset. SAM guarda solo `CAPABILITY_IAM`. Hay que agregar `CAPABILITY_NAMED_IAM` en `samconfig.toml`, porque los roles tienen nombre fijo. El detalle de cada comando está en [GUIA_AWS_PASO_A_PASO.md](GUIA_AWS_PASO_A_PASO.md).
-
-## Verificar Nova Lite en Ohio
-
-Abre Amazon Bedrock y confirma que la URL es de `us-east-2`. En **Modelos**, la ficha Nova Lite muestra `amazon.nova-lite-v1:0`. La Lambda usa el perfil `us.amazon.nova-lite-v1:0`. No hay una página de acceso a modelos que habilitar. Mirarlo en Norte de Virginia no alcanza: la Lambda vive en Ohio.
-
-En el simulador, **Diagnóstico Bedrock** debe mostrar `source: bedrock · Nova Lite`. Si el modelo no está habilitado, la clave no sirve o el rol rechaza la llamada, el mismo botón responde igual y muestra `source: fallback` más el aviso. El jurado ve recomendaciones, y el panel deja claro que no salieron de Nova Lite. En local, con `ANALYZE_MODE=stub`, el cartel es `source: stub · Análisis local`.
-
-## Checklist de entrega y regla de los 5 minutos
-
-Para subir a la plataforma del hackathon hacen falta:
-
-- El enlace al repositorio **público** en GitHub.
-- La demo: [https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x](https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x). Desde ese dominio la API por defecto es la de Ohio. En `127.0.0.1` el default es `http://127.0.0.1:3000`. `?api=` solo hace falta si un despliegue crea otra API.
-- El video demo.
-
-**El video dura entre 4:00 y 4:30 minutos. Superar los 5:00 minutos descalifica.**
