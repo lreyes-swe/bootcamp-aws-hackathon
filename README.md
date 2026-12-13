@@ -144,18 +144,18 @@ El stack crea otra cosa: S3 privado, CloudFront con OAC, API Gateway HTTP, dos L
 
 ## Seguridad antes de desplegar
 
-Primer paso, antes de `sam build` o `sam deploy`. En la consola: **IAM, Políticas, Crear política, JSON**. Pega [iam-deployer-policy.json](iam-deployer-policy.json) y guarda la política. Crea el usuario programático `sam-deployer`, adjúntale solo esa política y genera sus access keys. En la máquina, `aws configure` con esas keys, la región **`us-east-2`** y el formato de salida que prefieras. Recién entonces:
+Primer paso, antes de `sam build` o `sam deploy`. En la consola: **IAM, Políticas, Crear política, JSON**. Pega [iam-deployer-policy.json](iam-deployer-policy.json) y guarda la política. El editor subraya `apigateway:TagResource` y `apigateway:UntagResource`. Guárdalas igual: API Gateway v2 las usa al crear el stage. Crea el usuario programático `sam-deployer`, adjúntale solo esa política y genera sus access keys. En la máquina, `aws configure --profile sam-deployer` con esas keys, la región **`us-east-2`** y el formato de salida que prefieras. Recién entonces:
 
 ```powershell
 sam build
-sam deploy --guided
+sam deploy --guided --profile sam-deployer
 ```
 
-En el asistente: stack `arpa`, región `us-east-2`, tu correo en `BudgetEmail`, y confirma el changeset junto con `CAPABILITY_IAM` y `CAPABILITY_NAMED_IAM` (los roles tienen nombre fijo). El detalle de cada comando está en [GUIA_AWS_PASO_A_PASO.md](GUIA_AWS_PASO_A_PASO.md).
+En el asistente: stack `arpa`, región `us-east-2`, tu correo en `BudgetEmail`, y confirma el changeset. SAM guarda solo `CAPABILITY_IAM`. Hay que agregar `CAPABILITY_NAMED_IAM` en `samconfig.toml`, porque los roles tienen nombre fijo. El detalle de cada comando está en [GUIA_AWS_PASO_A_PASO.md](GUIA_AWS_PASO_A_PASO.md).
 
 ## Verificar Nova Lite en Ohio
 
-En la consola de Amazon Bedrock el selector de región tiene que decir **EE.UU. Este (Ohio) / us-east-2**. Ahí se comprueba que el inference profile `us.amazon.nova-lite-v1:0` está habilitado. Mirarlo en Norte de Virginia no alcanza: la Lambda vive en Ohio.
+Abre Amazon Bedrock y confirma que la URL es de `us-east-2`. En **Modelos**, la ficha Nova Lite muestra `amazon.nova-lite-v1:0`. La Lambda usa el perfil `us.amazon.nova-lite-v1:0`. No hay una página de acceso a modelos que habilitar. Mirarlo en Norte de Virginia no alcanza: la Lambda vive en Ohio.
 
 En el simulador, **Diagnóstico Bedrock** debe mostrar `source: bedrock · Nova Lite`. Si el modelo no está habilitado, la clave no sirve o el rol rechaza la llamada, el mismo botón responde igual y muestra `source: fallback` más el aviso. El jurado ve recomendaciones, y el panel deja claro que no salieron de Nova Lite. En local, con `ANALYZE_MODE=stub`, el cartel es `source: stub · Análisis local`.
 

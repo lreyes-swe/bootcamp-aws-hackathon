@@ -348,8 +348,8 @@ Resources:
         BudgetType: COST
         TimeUnit: MONTHLY
         TimePeriod:
-          Start: "2026-12-01_00:00"
-          End: "2087-06-15_00:00"
+          Start: 1796083200
+          End: 3706473600
       NotificationsWithSubscribers:
         - Notification:
             NotificationType: ACTUAL

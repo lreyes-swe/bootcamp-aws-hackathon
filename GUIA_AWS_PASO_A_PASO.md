@@ -140,22 +140,25 @@ Este es el primer paso. No corras `sam build` ni `sam deploy` contra la cuenta h
 
 1. En la consola de AWS abre **IAM**, luego **Políticas**, luego **Crear política**.
 2. Elige la pestaña **JSON** y pega el contenido completo de [iam-deployer-policy.json](iam-deployer-policy.json).
-3. Sigue hasta el nombre, por ejemplo `arpa-deployer`, y crea la política.
-4. Crea el usuario programático **`sam-deployer`**. En permisos, adjúntale solo esa política. No le pongas `AdministratorAccess`.
-5. Genera sus access keys.
-6. En tu máquina:
+3. Sigue hasta el nombre, por ejemplo `arpa-deployer`, y crea la política. El editor subraya `apigateway:TagResource` y `apigateway:UntagResource` y dice que no existen. Guárdalas igual. API Gateway v2 las llama al crear el stage. Sin ellas el stack hace rollback.
+4. Crea el usuario programático **`sam-deployer`** con la cuenta que ya administra IAM. Ese usuario no puede crearse a sí mismo. En el menú izquierdo abre **Usuarios de IAM** y pulsa **Crear persona**. La lista puede decir «No hay recursos que mostrar»: es esta pantalla igual. El aviso amarillo dice que los usuarios de IAM son para acceso por programación y que las personas humanas van a la página del equipo. Quédate aquí. `sam-deployer` es el caso de programación, no un miembro del equipo. La URL de IAM puede decir `us-east-1`: los usuarios no tienen región. El asistente tiene tres pasos:
+   - **Paso 1, Especificar los detalles de la persona.** Nombre de usuario: `sam-deployer`. Deja sin marcar el acceso a la consola de administración. No entra a la web: solo usa claves para la CLI. **Siguiente**.
+   - **Paso 2, Establecer permisos.** Viene marcada **Copiar permisos** y la tabla **Personas** está vacía. No uses esa opción: no hay nadie de quien copiar. Marca **Adjuntar políticas directamente**. Busca `arpa-deployer` y marca solo esa. Si no aparece, el filtro está en políticas de AWS: cámbialo a **Administradas por el cliente**. No marques `AdministratorAccess`. Deja sin marcar **Utilizar un límite de permisos para controlar el número máximo de permisos**, dentro de **Establecer un límite de permisos: opcional**. **Siguiente**.
+   - **Paso 3, Revisar y crear.** Confirma que el permiso adjunto es `arpa-deployer` y crea la persona.
+5. Abre el usuario, pestaña **Credenciales de seguridad**, **Crear clave de acceso**. Caso de uso: **Interfaz de línea de comandos (CLI)**. Copia el Access key ID y el Secret. El secret se muestra una sola vez.
+6. En tu máquina, en un perfil aparte para no pisar otras credenciales:
 
 ```powershell
-aws configure
+aws configure --profile sam-deployer
 ```
 
-Cuando pregunte, pega la access key, el secret, la región **`us-east-2`** y, si quieres, `json` como formato de salida. `aws configure` guarda esas credenciales para la CLI y para SAM. A partir de aquí los comandos pegan en Ohio, no en otra región que tuvieras de antes.
+Cuando pregunte, pega la access key, el secret, la región **`us-east-2`** y, si quieres, `json` como formato de salida. A partir de aquí los comandos de esta fase usan `--profile sam-deployer` y pegan en Ohio.
 
 7. Recién ahora:
 
 ```powershell
 sam build
-sam deploy --guided
+sam deploy --guided --profile sam-deployer
 ```
 
 Qué responde el asistente:
@@ -164,9 +167,12 @@ Qué responde el asistente:
 - AWS Region: `us-east-2`.
 - Parameter `BudgetEmail`: tu correo. Si lo dejas vacío, no se crea el presupuesto.
 - Confirm changes before deploy: sí.
-- Allow SAM CLI IAM role: sí. SAM crea un rol propio para desplegar; además vas a confirmar capabilities.
+- Allow SAM CLI IAM role: sí. SAM guarda solo `CAPABILITY_IAM`. No pregunta por `CAPABILITY_NAMED_IAM`.
 - Disable rollback: no.
-- Save arguments to configuration file: sí. Eso escribe `samconfig.toml`, que está en `.gitignore` porque nombra tu cuenta.
+- `TopologiesFunction has no authentication. Is this okay?`: `y`, una vez por cada ruta. Sale varias veces. El valor entre corchetes es `N`, así que Enter solo no alcanza. La API no tiene login: el workspace viaja en `X-Workspace-Id` o en `?ws=`. SAM avisa porque la función queda pública. Después pregunta lo mismo por `AnalyzeFunction`: `y` otra vez.
+- `Save arguments to configuration file [Y/n]`: `Y`. Aquí no va el nombre del archivo. Si escribes `samconfig.toml` en esta línea, SAM responde `Error: invalid input` y vuelve a preguntar.
+- `SAM configuration file [samconfig.toml]`: Enter. Deja el nombre que ya viene entre corchetes.
+- `SAM configuration environment [default]`: Enter. `default` es la sección dentro de `samconfig.toml`, no la región. El archivo queda en `.gitignore` porque nombra tu cuenta.
 
 `sam deploy --guided` hace cuatro cosas visibles:
 
@@ -175,18 +181,36 @@ Qué responde el asistente:
 3. Te muestra esa lista y espera el sí.
 4. Ejecuta el changeset. Al final imprime los outputs: `ApiUrl`, `CloudFrontUrl`, `BucketName`, `DistributionId` y `TableName`.
 
-Cuando pregunte por capabilities, acepta **`CAPABILITY_IAM`** y **`CAPABILITY_NAMED_IAM`**. La segunda hace falta porque los roles tienen nombre fijo.
+Si el changeset falla con `Requires capabilities : [CAPABILITY_NAMED_IAM]`, abre `samconfig.toml` y deja la línea así:
+
+```toml
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
+```
+
+La segunda hace falta porque los roles tienen nombre fijo (`arpa-topologies` y `arpa-analyze`). El asistente no la pregunta. Después corre `sam deploy --profile sam-deployer`, sin `--guided`.
+
+Si el stack queda en `ROLLBACK_COMPLETE`, CloudFormation no lo vuelve a crear encima. Bórralo. La tabla `ResilienceTopologies` y el bucket `arpa-frontend-<número de cuenta>` tampoco se van: la plantilla los retiene. Sin borrarlos, el siguiente intento choca con el nombre.
+
+```powershell
+aws cloudformation delete-stack --stack-name arpa --region us-east-2 --profile sam-deployer
+aws cloudformation wait stack-delete-complete --stack-name arpa --region us-east-2 --profile sam-deployer
+aws dynamodb delete-table --table-name ResilienceTopologies --region us-east-2 --profile sam-deployer
+aws s3 rb s3://arpa-frontend-CUENTA --profile sam-deployer
+sam deploy --profile sam-deployer
+```
+
+`CUENTA` es el número de 12 dígitos de la cuenta. Si el bucket no se borra porque tiene versiones, vacíalo antes en la consola.
 
 El HTML todavía no está en el bucket. `sam deploy` sube código de Lambda, no la página. El siguiente comando copia el archivo. Cambia `BUCKET` por el output `BucketName`:
 
 ```powershell
-aws s3 cp frontend/index.html s3://BUCKET/index.html
+aws s3 cp frontend/index.html s3://BUCKET/index.html --content-type "text/html; charset=utf-8" --profile sam-deployer
 ```
 
 `aws s3 cp` sube un objeto. CloudFront puede seguir sirviendo la copia anterior, así que se invalida. Cambia `DIST` por `DistributionId`:
 
 ```powershell
-aws cloudfront create-invalidation --distribution-id DIST --paths "/*"
+aws cloudfront create-invalidation --distribution-id DIST --paths "/*" --profile sam-deployer
 ```
 
 Espera a que la invalidación diga `Completed`. Abre la página con la API en la query, sin barra final en `ApiUrl`:
@@ -198,11 +222,11 @@ Si abrís solo `CloudFrontUrl`, el simulador sigue llamando a `http://127.0.0.1:
 ### 2. Verificar Amazon Nova Lite en us-east-2
 
 1. Abre la consola de **Amazon Bedrock**.
-2. Arriba a la derecha, la región tiene que ser **EE.UU. Este (Ohio)**, `us-east-2`. Si dice Norte de Virginia, cámbiala. Un permiso habilitado en Virginia no lo usa esta Lambda.
-3. Entra a **Model access** (acceso a modelos) y comprueba que el inference profile **`us.amazon.nova-lite-v1:0`** figura habilitado. Si la consola muestra el nombre Amazon Nova Lite dentro de los perfiles de inferencia de EE. UU., es ese.
+2. La región se lee en la URL: el host tiene que ser `us-east-2.console.aws.amazon.com`. En el inicio de Bedrock no hay un selector arriba a la derecha. Si el host dice `us-east-1`, cámbiala. Un modelo visto en Virginia no lo usa esta Lambda.
+3. En el menú izquierdo abre **Modelos** y busca Nova Lite. La ficha dice `amazon.nova-lite-v1:0`. La Lambda no llama a ese id: llama al perfil `us.amazon.nova-lite-v1:0`. **Dentro de la región** es la vista del precio, no un interruptor. No hay página **Model access** ni un botón de habilitar.
 4. En el simulador, abierto con `?api=` apuntando a la `ApiUrl` de Ohio, pulsa **Diagnóstico Bedrock**.
 5. El panel debe decir `source: bedrock · Nova Lite`. Eso significa que respondió Nova Lite.
-6. Si todavía no habilitaste el modelo, la policy no alcanza o la región de la CLI no es Ohio, el botón no se rompe: dice `source: "fallback"` y un aviso con el código (por ejemplo `AccessDeniedException`). Las recomendaciones que ves son las reglas locales. Sirven para seguir el demo, y dejan claro que no vinieron del modelo.
+6. Si el rol rechaza la llamada o la región no es Ohio, el botón no se rompe: dice `source: fallback` y un aviso con el código (por ejemplo `AccessDeniedException`). Las recomendaciones que ves son las reglas locales. Sirven para seguir el demo, y dejan claro que no vinieron del modelo.
 
 En la Lambda `arpa-analyze`, configuración, variables de entorno, tienen que verse `ANALYZE_MODE=bedrock` y `BEDROCK_MODEL_ID=us.amazon.nova-lite-v1:0`. El stub no está en la plantilla.
 

@@ -122,12 +122,12 @@ Los logs de Lambda se borran a los 7 días. Los diagramas no. La tabla queda aun
 
 ## 7. Cierre antes de entregar
 
-- [ ] Los ocho casos pasan de Antes a Después como en la tabla.
-- [ ] **Centrar** deja el dibujo debajo del cartel del caso.
-- [ ] La paleta se oculta con el icono del panel y vuelve con la flecha del borde.
-- [ ] Un guardado privado aparece en **Cargar** y no en **Galería**. Uno público aparece en las dos.
-- [ ] Incógnito no restaura el lienzo desde la nube. **Cargar** sí, con la API correcta.
-- [ ] Local: el diagnóstico dice `source: stub` y la tarjeta del caso 1 Antes menciona el 429. No redibuja el lienzo.
-- [ ] Publicado: el enlace incluye `?api=` y el host de API Gateway. El diagnóstico en Ohio dice `source: bedrock` o, si el modelo no está, `source: fallback` con aviso.
-- [ ] El repo no incluye `.aws-sam/`, `__pycache__/`, `*.pyc` ni `samconfig.toml`.
-- [ ] La consola del navegador no muestra errores en rojo al recorrer los ocho casos.
+- [x] Los ocho casos pasan de Antes a Después como en la tabla.
+- [x] **Centrar** deja el dibujo debajo del cartel del caso.
+- [x] La paleta se oculta con el icono del panel y vuelve con la flecha del borde.
+- [x] Un guardado privado aparece en **Cargar** y no en **Galería**. Uno público aparece en las dos.
+- [x] Incógnito no restaura el lienzo desde la nube. **Cargar** sí, con la API correcta.
+- [x] Local: el diagnóstico dice `source: stub` y la tarjeta del caso 1 Antes menciona el 429. No redibuja el lienzo.
+- [x] Publicado: el enlace incluye `?api=` y el host de API Gateway. El diagnóstico en Ohio dice `source: bedrock` o, si el modelo no está, `source: fallback` con aviso.
+- [x] El repo no incluye `.aws-sam/`, `__pycache__/`, `*.pyc` ni `samconfig.toml`.
+- [x] La consola del navegador no muestra errores en rojo al recorrer los ocho casos.
