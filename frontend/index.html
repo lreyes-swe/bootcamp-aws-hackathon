@@ -1974,7 +1974,16 @@
          ---------------------------------------------------------------------- */
       const urlParams = new URLSearchParams(window.location.search);
       const initialWs = (urlParams.get("ws") || "jurado-aws").trim() || "jurado-aws";
-      const initialApi = (urlParams.get("api") || "http://127.0.0.1:3000").trim().replace(/\/+$/, "");
+      // En *.cloudfront.net el default es la HTTP API de Ohio.
+      // En 127.0.0.1 o localhost, el default es http://127.0.0.1:3000.
+      // ?api= pisa el default: pruebas locales contra otra URL, o un host nuevo
+      // si un despliegue crea otra HTTP API.
+      const host = window.location.hostname;
+      const onCloudFront = host === "cloudfront.net" || host.endsWith(".cloudfront.net");
+      const defaultApi = onCloudFront
+        ? "https://n0qv254g7f.execute-api.us-east-2.amazonaws.com"
+        : "http://127.0.0.1:3000";
+      const initialApi = (urlParams.get("api") || defaultApi).trim().replace(/\/+$/, "");
 
       const state = {
         workspaceId: initialWs,

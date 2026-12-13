@@ -124,7 +124,7 @@ El selector rearma el lienzo. **Antes** y **Después** son los dos dibujos de ca
 7. Reintentos contra una base saturada. Después ElastiCache y un circuit breaker cortan la avalancha.
 8. Caída de `us-east-2`. Después Route 53 conmuta a la región DR `us-east-1`.
 
-Si ese workspace no tiene nada en `localStorage` (`arpa:<ws>`), abre el escenario 1. La API por defecto es `http://127.0.0.1:3000`. En CloudFront hay que abrir la página con `?api=` apuntando al output `ApiUrl`. Pegar la URL en la caja de API dura solo esa sesión.
+Si ese workspace no tiene nada en `localStorage` (`arpa:<ws>`), abre el escenario 1. Abierta desde `*.cloudfront.net`, la API por defecto es la HTTP API de Ohio. Abierta en `127.0.0.1` o `localhost`, es `http://127.0.0.1:3000`. `?api=` pisa ese default si un despliegue crea otra HTTP API. Pegar la URL en la caja de API dura solo esa sesión.
 
 ## Decisiones
 
@@ -164,7 +164,7 @@ En el simulador, **Diagnóstico Bedrock** debe mostrar `source: bedrock · Nova 
 Para subir a la plataforma del hackathon hacen falta:
 
 - El enlace al repositorio **público** en GitHub.
-- La URL pública de CloudFront con la API ya puesta: `https://<distribución>.cloudfront.net/?api=https://<id>.execute-api.us-east-2.amazonaws.com&ws=jurado`. Sin `?api=` el simulador sigue llamando a `http://127.0.0.1:3000`.
+- La URL pública de CloudFront: `https://<distribución>.cloudfront.net/?ws=jurado`. Desde ese dominio la API por defecto es la de Ohio. En `127.0.0.1` el default es `http://127.0.0.1:3000`. `?api=` solo hace falta si un despliegue crea otra API.
 - El video demo.
 
 **El video dura entre 4:00 y 4:30 minutos. Superar los 5:00 minutos descalifica.**

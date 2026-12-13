@@ -213,18 +213,14 @@ aws s3 cp frontend/index.html s3://BUCKET/index.html --content-type "text/html; 
 aws cloudfront create-invalidation --distribution-id DIST --paths "/*" --profile sam-deployer
 ```
 
-Espera a que la invalidación diga `Completed`. Abre la página con la API en la query, sin barra final en `ApiUrl`:
-
-`https://<CloudFrontUrl>/?api=<ApiUrl>&ws=jurado`
-
-Si abrís solo `CloudFrontUrl`, el simulador sigue llamando a `http://127.0.0.1:3000`. Pegar `ApiUrl` en la caja de API también funciona, pero se pierde al recargar. Guardá una arquitectura. Tiene que aparecer en DynamoDB, en la consola, región Ohio, tabla `ResilienceTopologies`.
+Espera a que la invalidación diga `Completed`. Abre `https://<CloudFrontUrl>/?ws=jurado`. Desde `*.cloudfront.net` el default es la HTTP API de Ohio. Desde `127.0.0.1` o `localhost`, es `http://127.0.0.1:3000`. Si un despliegue crea otra HTTP API, abrí la página con `?api=` y el host nuevo, o actualizá esa constante en el HTML y subilo de nuevo. Pegar la URL en la caja de API también funciona, pero se pierde al recargar. Guardá una arquitectura. Tiene que aparecer en DynamoDB, en la consola, región Ohio, tabla `ResilienceTopologies`.
 
 ### 2. Verificar Amazon Nova Lite en us-east-2
 
 1. Abre la consola de **Amazon Bedrock**.
 2. La región se lee en la URL: el host tiene que ser `us-east-2.console.aws.amazon.com`. En el inicio de Bedrock no hay un selector arriba a la derecha. Si el host dice `us-east-1`, cámbiala. Un modelo visto en Virginia no lo usa esta Lambda.
 3. En el menú izquierdo abre **Modelos** y busca Nova Lite. La ficha dice `amazon.nova-lite-v1:0`. La Lambda no llama a ese id: llama al perfil `us.amazon.nova-lite-v1:0`. **Dentro de la región** es la vista del precio, no un interruptor. No hay página **Model access** ni un botón de habilitar.
-4. En el simulador, abierto con `?api=` apuntando a la `ApiUrl` de Ohio, pulsa **Diagnóstico Bedrock**.
+4. En el simulador, abierto en CloudFront sin `?api=`, pulsa **Diagnóstico Bedrock**.
 5. El panel debe decir `source: bedrock · Nova Lite`. Eso significa que respondió Nova Lite.
 6. Si el rol rechaza la llamada o la región no es Ohio, el botón no se rompe: dice `source: fallback` y un aviso con el código (por ejemplo `AccessDeniedException`). Las recomendaciones que ves son las reglas locales. Sirven para seguir el demo, y dejan claro que no vinieron del modelo.
 

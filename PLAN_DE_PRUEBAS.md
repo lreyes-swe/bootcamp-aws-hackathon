@@ -21,7 +21,7 @@ Cuando esa terminal diga `Running on http://127.0.0.1:3000`, en otra:
 python -m http.server 5500 --directory frontend
 ```
 
-Abrí `http://127.0.0.1:5500/?ws=demo`.
+Abrí `http://127.0.0.1:5500/?ws=demo`. En ese host la API por defecto es `http://127.0.0.1:3000`. En `*.cloudfront.net` el default es la HTTP API de Ohio.
 
 - El puerto tiene que ser **5500**. La API solo acepta ese origen. Abrir el archivo con `file://` no guarda en DynamoDB.
 - La pastilla de la derecha dice `API: 127.0.0.1:3000`. Debajo está `60 FPS Telemetry`.
@@ -104,11 +104,11 @@ aws cloudfront create-invalidation --distribution-id DIST --paths "/*"
 
 `BUCKET` es `BucketName`. `DIST` es `DistributionId`. Esperá a que la invalidación diga `Completed`.
 
-La página publicada sigue naciendo apuntando a `http://127.0.0.1:3000`. El enlace que se abre, y el que se le pasa a un juez, lleva la API en la query:
+La página publicada nace apuntando a la HTTP API de Ohio. El enlace para un juez es:
 
-`https://DISTRIBUCION.cloudfront.net/?api=https://ID.execute-api.us-east-2.amazonaws.com&ws=jurado`
+`https://DISTRIBUCION.cloudfront.net/?ws=jurado`
 
-Sin `?api=`, guardar y el diagnóstico pegan a la máquina de quien abre la página. Pegar la URL en la caja **API** dura solo esa sesión: al recargar vuelve a localhost.
+`?api=` pisa el default del host. Hace falta si un despliegue crea otra HTTP API. Pegar la URL en la caja **API** dura solo esa sesión: al recargar vuelve al default según el dominio.
 
 Con ese enlace:
 
@@ -128,6 +128,6 @@ Los logs de Lambda se borran a los 7 días. Los diagramas no. La tabla queda aun
 - [x] Un guardado privado aparece en **Cargar** y no en **Galería**. Uno público aparece en las dos.
 - [x] Incógnito no restaura el lienzo desde la nube. **Cargar** sí, con la API correcta.
 - [x] Local: el diagnóstico dice `source: stub` y la tarjeta del caso 1 Antes menciona el 429. No redibuja el lienzo.
-- [x] Publicado: el enlace incluye `?api=` y el host de API Gateway. El diagnóstico en Ohio dice `source: bedrock` o, si el modelo no está, `source: fallback` con aviso.
+- [x] Publicado: el enlace es la URL de CloudFront con `?ws=`. La pastilla de API muestra el host de API Gateway. El diagnóstico en Ohio dice `source: bedrock` o, si el modelo no está, `source: fallback` con aviso.
 - [x] El repo no incluye `.aws-sam/`, `__pycache__/`, `*.pyc` ni `samconfig.toml`.
 - [x] La consola del navegador no muestra errores en rojo al recorrer los ocho casos.
