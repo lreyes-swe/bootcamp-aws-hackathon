@@ -213,7 +213,7 @@ aws s3 cp frontend/index.html s3://BUCKET/index.html --content-type "text/html; 
 aws cloudfront create-invalidation --distribution-id DIST --paths "/*" --profile sam-deployer
 ```
 
-Espera a que la invalidación diga `Completed`. Abre `https://<CloudFrontUrl>/?ws=jurado`. Desde `*.cloudfront.net` el default es la HTTP API de Ohio. Desde `127.0.0.1` o `localhost`, es `http://127.0.0.1:3000`. Si un despliegue crea otra HTTP API, abrí la página con `?api=` y el host nuevo, o actualizá esa constante en el HTML y subilo de nuevo. Pegar la URL en la caja de API también funciona, pero se pierde al recargar. Guardá una arquitectura. Tiene que aparecer en DynamoDB, en la consola, región Ohio, tabla `ResilienceTopologies`.
+Espera a que la invalidación diga `Completed`. Abre `https://<CloudFrontUrl>/?ws=usuario-x`. Desde `*.cloudfront.net` el default es la HTTP API de Ohio. Desde `127.0.0.1` o `localhost`, es `http://127.0.0.1:3000`. Si un despliegue crea otra HTTP API, abrí la página con `?api=` y el host nuevo, o actualizá esa constante en el HTML y subilo de nuevo. Pegar la URL en la caja de API también funciona, pero se pierde al recargar. Guardá una arquitectura. Tiene que aparecer en DynamoDB, en la consola, región Ohio, tabla `ResilienceTopologies`.
 
 ### 2. Verificar Amazon Nova Lite en us-east-2
 

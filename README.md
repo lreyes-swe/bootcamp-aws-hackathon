@@ -6,6 +6,8 @@ El navegador dibuja la topología, mueve partículas de tráfico y recalcula tre
 
 Región de todo el proyecto: **us-east-2 (Ohio)**.
 
+**Demo**: [https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x](https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x). _(Se recomienda setear usuario por url `?ws=`)_
+
 ```mermaid
 flowchart TB
   subgraph usuario [Capa de usuario]
@@ -40,8 +42,6 @@ flowchart TB
   topo -.-> obs
   analyze -.-> obs
 ```
-
-En la laptop el mismo navegador habla con `http://127.0.0.1:3000`. Esa Lambda, dentro de Docker, llega a DynamoDB Local por `http://host.docker.internal:8000`. El archivo [env.local.json](env.local.json) fuerza `ANALYZE_MODE=stub`, así esa prueba no llama a Bedrock.
 
 ## Qué hay en el repo
 
@@ -164,7 +164,7 @@ En el simulador, **Diagnóstico Bedrock** debe mostrar `source: bedrock · Nova 
 Para subir a la plataforma del hackathon hacen falta:
 
 - El enlace al repositorio **público** en GitHub.
-- La URL pública de CloudFront: `https://<distribución>.cloudfront.net/?ws=jurado`. Desde ese dominio la API por defecto es la de Ohio. En `127.0.0.1` el default es `http://127.0.0.1:3000`. `?api=` solo hace falta si un despliegue crea otra API.
+- La demo: [https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x](https://d2889lrzfmt9bu.cloudfront.net/?ws=usuario-x). Desde ese dominio la API por defecto es la de Ohio. En `127.0.0.1` el default es `http://127.0.0.1:3000`. `?api=` solo hace falta si un despliegue crea otra API.
 - El video demo.
 
 **El video dura entre 4:00 y 4:30 minutos. Superar los 5:00 minutos descalifica.**

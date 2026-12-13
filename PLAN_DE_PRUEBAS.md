@@ -106,7 +106,7 @@ aws cloudfront create-invalidation --distribution-id DIST --paths "/*"
 
 La página publicada nace apuntando a la HTTP API de Ohio. El enlace para un juez es:
 
-`https://DISTRIBUCION.cloudfront.net/?ws=jurado`
+`https://DISTRIBUCION.cloudfront.net/?ws=usuario-x`
 
 `?api=` pisa el default del host. Hace falta si un despliegue crea otra HTTP API. Pegar la URL en la caja **API** dura solo esa sesión: al recargar vuelve al default según el dominio.
 
@@ -114,7 +114,7 @@ Con ese enlace:
 
 1. La pastilla de API muestra el host de API Gateway, no `127.0.0.1`.
 2. Repetí el caso 1, **Centrar**, ocultar y mostrar la paleta, y un guardado con la casilla pública.
-3. **Cargar** con `ws=jurado` muestra ese registro. **Galería** lo muestra solo si quedó público, y siempre suma los dos ejemplos de la página. Una ventana privada con el mismo enlace no dibuja el diagrama sola: hay que abrirlo desde **Cargar** o **Galería**.
+3. **Cargar** con `ws=usuario-x` muestra ese registro. **Galería** lo muestra solo si quedó público, y siempre suma los dos ejemplos de la página. Una ventana privada con el mismo enlace no dibuja el diagrama sola: hay que abrirlo desde **Cargar** o **Galería**.
 4. **Diagnóstico Bedrock**, con Nova Lite habilitado en **us-east-2**, debe mostrar la etiqueta verde `source: bedrock · Nova Lite`. Si el modelo no está habilitado, el panel no se rompe: dice `source: fallback` y un aviso con el código.
 5. En la consola, región **us-east-2**, tabla `ResilienceTopologies`, **Explore table items**. Ahí están públicos y privados de todos los workspaces. `gsi1pk = PUBLIC` es la galería. El usuario `sam-deployer` no puede hacer ese scan.
 
